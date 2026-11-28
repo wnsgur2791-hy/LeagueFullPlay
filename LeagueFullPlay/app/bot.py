@@ -242,6 +242,7 @@ class RcBrain:
         self.started_logged = False
         self.last_free_tap = None
         self.popup_seen = None     # (처음 본 시각, 판단) - 즉시 갱신 창
+        self.lobby_seen = None     # (처음 본 시각, (갱신 종류, 5줄 상태)) - 로비
         self.go_grey_since = None  # 연속 경기 창의 [경기 진행]이 회색으로 보이기 시작한 시각
 
     _ready = Brain._ready
@@ -265,6 +266,8 @@ class RcBrain:
             self.go_grey_since = None
         if not has("rc_refresh_popup"):
             self.popup_seen = None
+        if not has("rc_lobby"):
+            self.lobby_seen = None
         if has("rc_refresh_popup"):
             screen = "즉시 갱신 창"
             pk = info.get("_rc_popup_kind") or "point"
@@ -322,7 +325,18 @@ class RcBrain:
             all_played, none_played = all(rows), not any(rows)
             blocked = kind == "done" or (kind == "star" and self.kind != "star")
             limit = int(cfg.get("max_games", 0) or 0)
-            if midnight:
+            # 로비가 막 뜬 순간(연출·갱신 직후)에는 버튼이 어둡게 보여 '금일 갱신 완료'로 잘못 읽힐 수 있음
+            # → 같은 판단(갱신 종류 + 5줄 상태)이 3초 이상 그대로일 때만 갱신하거나 멈춤
+            sig = (kind, tuple(rows))
+            if self.lobby_seen is None or self.lobby_seen[1] != sig:
+                if self.lobby_seen is not None and self.lobby_seen[1][0] != kind:
+                    logs.append(f"(갱신 버튼이 '{self.KIND_NAME[self.lobby_seen[1][0]]}' → "
+                                f"'{self.KIND_NAME[kind]}'(으)로 바뀌어 보여서 잠깐 기다려요)")
+                self.lobby_seen = (now, sig)
+            settled = now - self.lobby_seen[0] >= cfg.get("rc_settle_sec", 3.0)
+            if not settled and not midnight:
+                pass
+            elif midnight:
                 stop = "자정이 되어 멈췄어요."
             elif limit and self.games_done >= limit:
                 stop = f"설정한 연속 경기 {limit}번을 모두 진행했어요."
@@ -567,7 +581,8 @@ class Bot(threading.Thread):
                     self.adb.tap(x, y)
 
                 if stop:
-                    reason = stop
+                    path = save_capture(frame, "멈춤")
+                    reason = f"{stop} (멈출 때 화면: {path})"
                     break
 
                 # 컷씬 스킵용 빈 곳 탭
