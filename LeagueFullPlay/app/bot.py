@@ -892,6 +892,10 @@ class HwBrain:
         self.last_action = {}
         self.finished = False
         self.done_counts = {}
+        self.sub_key = None
+        self.nav_wait = 0.0        # 화면을 바꾸는 탭 뒤에는 잠깐 기다림 (전환 중 화면을 잘못 보지 않게)
+        self.back_seen = None      # 뒤로가기가 처음 보인 시각 (2초 그대로일 때만 누름)
+        self.home_in_run = None    # 진행 중에 홈 화면이 보인 시각
 
     _ready = Brain._ready
 
@@ -905,6 +909,8 @@ class HwBrain:
 
     def want(self, name):
         if self.phase == "run" and self.sub is not None:
+            if name == "nav_home":
+                return True
             w = getattr(self.sub, "want", None)
             return w(name) if w else not name.startswith(("hr_", "sp_", "nav_"))
         return True
@@ -946,6 +952,16 @@ class HwBrain:
         tag = f"[숙제 {self.idx + 1}/{len(self.tasks)} {name}] "
 
         if self.phase == "run":
+            if has("nav_home"):
+                # 진행 중인데 홈 화면 → 3초 그대로면 다시 그 모드로 들어감 (하던 횟수는 이어서)
+                if self.home_in_run is None:
+                    self.home_in_run = now
+                elif now - self.home_in_run >= 3:
+                    self.phase = "goto"
+                    self.home_in_run = None
+                    return tag + "홈", [], [f"{tag}홈 화면으로 나와 있어서 다시 들어가요"], None, None
+                return tag + "홈(확인 중)", [], [], None, None
+            self.home_in_run = None
             screen, taps, logs, neutral, stop = self.sub.step(info, now)
             if stop:
                 if getattr(self.sub, "finished", False):
@@ -959,26 +975,43 @@ class HwBrain:
             return tag + screen, taps, logs, neutral, stop
 
         if self.phase == "goto":
+            if not has("nav_back"):
+                self.back_seen = None
             if self._in_lobby(key, has):
-                self.sub = self._make_sub(key)
+                if self.sub is None or self.sub_key != key:
+                    self.sub = self._make_sub(key)
+                    self.sub_key = key
+                    logs.append(f"{tag}시작")
+                else:
+                    logs.append(f"{tag}다시 시작 (하던 것 이어서)")
+                    if hasattr(self.sub, "lobby_seen"):
+                        self.sub.lobby_seen = None     # 랭챌 로비는 다시 3초 지켜본 뒤 판단
                 self.phase = "run"
-                logs.append(f"{tag}시작")
+                self.nav_wait = 0.0
                 screen, t2, l2, neutral, st = self.sub.step(info, now)
                 return tag + screen, t2, logs + l2, neutral, (f"{tag}{st}" if st and not self.sub.finished else None)
             if has("nav_mode"):
-                if self._ready("card", now, 3.0):
+                if self._ready("card", now, 4.0):
                     taps.append(_hp("card_" + key))
                     logs.append(f"{tag}모드 선택 → {name}")
+                    self.nav_wait = now + 10       # 로비가 뜰 때까지 (중간에 홈처럼 보이는 화면이 지나감)
                 return tag + "모드 선택", taps, logs, None, None
+            if now < self.nav_wait:
+                return tag + f"{name} 들어가는 중", [], [], None, None
             if has("nav_home"):
-                if self._ready("home", now, 3.0):
+                if self._ready("home", now, 4.0):
                     taps.append(_hp("home_playball"))
                     logs.append(f"{tag}홈 → 플레이 볼")
+                    self.nav_wait = now + 3
                 return tag + "홈", taps, logs, None, None
             if has("nav_back"):
-                if self._ready("back", now, 3.0):
+                if self.back_seen is None:
+                    self.back_seen = now
+                elif now - self.back_seen >= 2.5 and self._ready("back", now, 4.0):
                     taps.append(_hp("back"))
-                    logs.append(f"{tag}다른 화면이라 뒤로가기")
+                    logs.append(f"{tag}다른 로비라서 뒤로가기")
+                    self.nav_wait = now + 3
+                    self.back_seen = None
                 return tag + "이동 중", taps, logs, None, None
             return tag + "알 수 없음", [], [], None, None
 
@@ -987,6 +1020,8 @@ class HwBrain:
             self.idx += 1
             self.phase = "goto"
             self.sub = None
+            self.sub_key = None
+            self.nav_wait = 0.0
             if self.idx >= len(self.tasks):
                 self.finished = True
                 return "홈", [], ["숙제를 모두 끝냈어요!"], None, "숙제를 모두 끝냈어요."
