@@ -1,17 +1,20 @@
 {
- "version": "1.7.1",
- "ref": "c9da3a76003b8adf7a23cc077bcfabb51be1e644",
+ "version": "1.8.0",
+ "ref": "d8f296bc88a2678e956ab9397df466b6d2ef7513",
  "prog_dir": "LeagueFullPlay",
  "notes": [
-  "숙제: 모드 카드를 누른 뒤 로비가 뜰 때까지 기다림 (전환 중 화면을 홈·다른 로비로 잘못 보고 누르던 문제)",
-  "숙제: 진행 중 홈으로 나와 있으면 다시 들어가서 이어서 진행"
+  "화면 개편: 매크로(모드 버튼으로 설정 전환, 모드별 최대 횟수) / 숙제 / 고급 설정 탭",
+  "숙제 진행 상황을 한 줄로 표시, 홈 광고창 '오늘은 그만보기' 자동으로 닫기",
+  "야구공 아이콘, 검은 CMD 창 없이 켜기, 바탕화면 바로가기 자동 생성"
  ],
  "files": {
   "app/adb_client.py": "7ed83571ffc698034927f2a7f1c212b8d7b5a835d71dd1e9575a29f234fb30bb",
-  "app/app.py": "8fa5dc86734da12bdfc99c93e39b9d13a03ec6b4eddf537a3718c61687359721",
-  "app/bot.py": "c1a356eed6e8fea8664c3741f3bf2e28daaa054446481425159f07fa7e08a646",
-  "app/config_default.json": "355f54800c11a266482988cf713f4b4506630be90cd4262290a6447d1c0ccf3a",
-  "app/launcher.py": "97213f4bbc62384278f8f47732c1b7fba5f83586ccb810667648f5f250657746",
+  "app/app.py": "9197efe2cd02c02039ff3c20de2f700e6a34af1aa36ea8e4f8b8dd0566fbed0a",
+  "app/bot.py": "a4e628fd656daa3c639191fbd5eb8c64f6544ba97c15b871a1f37e3ab2bf6a48",
+  "app/config_default.json": "ad7e280577a33a443e8a97f922ed36145f8344c86b19bf48065baedfe6368a5a",
+  "app/icon.ico": "36d9945bcdd8dac0be4478453874964d0a6d3253d900b5edc16a68f5042976ea",
+  "app/icon.png": "bac4a67bef2ebea713cfd930d283230d8bb7281275591c0c9d517047c27e777d",
+  "app/launcher.py": "33b929e6f096805cd67c74b5eca234e7e30d78a496db70ecd2877d05c8f9e3ee",
   "app/report.py": "e9bc69a5773a4f81d32e4733a006e9c19717efd22972646ae16a4487b59f584b",
   "app/templates/al_reward.png": "610c244ad7d7e54a9bdc9af820e1f38470e176bf056f664fdb6c0e905ab9ab89",
   "app/templates/al_skip.png": "b8a18efcbca070e8593eed39d51239dc72de8738d3e41f84bb67d30b56ac07c1",
@@ -49,9 +52,10 @@
   "app/templates/main_title.png": "e40766faa606cb7a2cd3103e7e3bada1b5b7abbf56ccd532f159c1cc998867aa",
   "app/templates/menu_continue.png": "58983ca9a6f84d7ad12bbe2e267630cd7d3071c43df5fa47ea95a0c3bd40c12c",
   "app/templates/menu_sim.png": "6c85312aa240af435567b5aa360abf5b8c29bb0933d9dc454f23bba3a8ed3fc0",
-  "app/templates/meta.json": "7da8b6b2a0ca75eac437caba67c763ca7cb5000019e669fc3eb846efb2b327c7",
+  "app/templates/meta.json": "1eac7a9d1494be9bc2b392a1ec969bfc46ddf8284cb70219b8b73615e246a1ca",
   "app/templates/mvp_next.png": "631d5bfa30c7962f1afa3a83e54ea40a74cedd1492e2aaed9066dd2a11661b88",
   "app/templates/mvp_title.png": "ad569a7b8874831fc0565c183185666bec66499d3c14d8424658616d39a5efe5",
+  "app/templates/nav_ad.png": "8b2a123f3a918933f7193c6fd8f5c92b18c312c68ae0edd06b05a05772fec791",
   "app/templates/nav_back.png": "8cd459b59b0269c3218ffb0c332e7dd0f02be5d5d0d058d8fc431a5b92c515fb",
   "app/templates/nav_home.png": "dd3da41a66de2929cc7003cf9ed7643b70103d8b1474773339a3f9e90bd150e4",
   "app/templates/nav_mode.png": "9382e4b0455d972e52d51d34102d49e4a1d934332bf86d5d6615ad9aa5de2b18",
@@ -86,9 +90,9 @@
   "app/templates/tn_rewards.png": "9ad040001fb3947e909aca2cdc6d4e398d9202f78812abe2cef119ac999816be",
   "app/templates/tn_win.png": "8de256bc86052458c914eb7bd0bb5740b0731b2f417cd0f05612a7382bc767b0",
   "app/updater.py": "6d9cccbea3ed6edecd9e6e23c1720b1ce213358152e312c6a5380fe7d1b56c8e",
-  "app/version.py": "3001bddcd6f1f144b7a37a979e0d177ab78b63fdf81962e08f6cd4438791317e",
+  "app/version.py": "7a191fbd23a7531197a7c76e0e2f17e375b737e86f3f4a4161be2c2fd3dc72dc",
   "app/vision.py": "3e954261500eae8c54ed759363fc97b540e8e786defc25e4aa531512f3c4e021",
   "requirements.txt": "bde984a7073014854a116de0a82ed437ed8ac9e9bd847ac189dbea70ae86cc43",
-  "사용법.txt": "d5b88a79daf0d6a30225cb54bb867c9e486562a1c446345e094701d69f0cf845"
+  "사용법.txt": "a19ffcfc0f37c2624c78e89c144edc93b034b47f2f445b8f0569998cbd8f3488"
  }
 }
