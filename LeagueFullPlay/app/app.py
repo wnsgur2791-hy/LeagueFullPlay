@@ -19,7 +19,7 @@ sys.path.insert(0, APP_DIR)
 import report  # noqa: E402
 import updater  # noqa: E402
 from adb_client import Adb, AdbError  # noqa: E402
-from bot import WEEK, Bot, make_brain, rc_kind_for, save_capture  # noqa: E402
+from bot import SEASON_TIERS, TIER_NAMES, WEEK, Bot, make_brain, rc_kind_for, save_capture  # noqa: E402
 from version import REPO, VERSION  # noqa: E402
 from vision import Vision  # noqa: E402
 
@@ -83,6 +83,28 @@ TEMPLATE_NAMES = {
     "tn_rewards": "토너먼트 보상 화면 (REWARDS)",
     "tn_win": "토너먼트 우승 화면",
     "tn_done": "토너먼트 '다음 화면으로' 버튼",
+    "rd_header": "라운드 결과 (AWAY/HOME 줄)",
+    "rd_ok": "라운드 결과 파란 확인 버튼",
+    "ss_pennant": "페넌트레이스 종료",
+    "ss_purple_ok": "보라색 확인 버튼",
+    "lg_tabs": "리그 메인 탭 줄 (포스트시즌 메인)",
+    "ss_skip": "결과 화면 스킵 버튼",
+    "al_skip": "알림: 리그 결과 화면 스킵",
+    "al_reward": "알림: 보상 선택",
+    "rw_title": "리그 랭크 보상 선택",
+    "ss_end": "리그 종료",
+    "ls_title": "참가 리그 선택",
+    "ns_title": "NEW SEASON",
+    "pw_title": "팀 전력 순위",
+    "hd_beginner": "리그 이름: 비기너",
+    "hd_amateur": "리그 이름: 아마추어",
+    "hd_expert": "리그 이름: 익스퍼트",
+    "hd_master": "리그 이름: 마스터",
+    "hd_major": "리그 이름: 메이저",
+    "hd_allstar": "리그 이름: 올스타",
+    "hd_challenger": "리그 이름: 챌린저",
+    "hd_worldclass": "리그 이름: 월드 클래스",
+    "hd_champions": "리그 이름: 챔피언스",
     "rc_lobby": "랭챌 로비",
     "rc_cont_popup": "랭챌 연속 경기 창",
     "rc_refresh_popup": "랭챌 즉시 갱신 창",
@@ -167,6 +189,22 @@ class App:
         for text, val in (("풀플레이", "full"), ("하이라이트", "highlight")):
             ttk.Radiobutton(r1, text=text, value=val, variable=self.mode_var,
                             command=self.change_mode).pack(side="left", padx=6)
+        r1b = ttk.Frame(modef)
+        r1b.pack(fill="x", padx=6, pady=2)
+        ttk.Label(r1b, text="시즌 끝나면", width=10).pack(side="left")
+        self.season_auto_var = tk.BooleanVar(value=self.cfg.get("season_auto", True))
+        ttk.Checkbutton(r1b, text="다음 시즌까지 자동 진행 → 다음 시즌 리그:", variable=self.season_auto_var,
+                        command=self.change_season).pack(side="left", padx=6)
+        lg = self.cfg.get("season_league") or {"tier": "champions", "level": 1}
+        self.season_tier_var = tk.StringVar(value=TIER_NAMES.get(lg.get("tier"), "챔피언스"))
+        cb = ttk.Combobox(r1b, textvariable=self.season_tier_var, state="readonly", width=9,
+                          values=[TIER_NAMES[t] for t in SEASON_TIERS])
+        cb.pack(side="left")
+        cb.bind("<<ComboboxSelected>>", lambda e: self.change_season())
+        self.season_level_var = tk.StringVar(value=str(lg.get("level", 1)))
+        cb = ttk.Combobox(r1b, textvariable=self.season_level_var, state="readonly", width=3, values=("1", "2", "3"))
+        cb.pack(side="left", padx=4)
+        cb.bind("<<ComboboxSelected>>", lambda e: self.change_season())
         r2 = ttk.Frame(modef)
         r2.pack(fill="x", padx=6, pady=2)
         ttk.Label(r2, text="랭킹챌린지", width=10).pack(side="left")
@@ -483,6 +521,18 @@ class App:
                  "토너먼트 메인(PLAY BALL 화면)에서 [▶ 시작]을 누르세요" if m == "tournament" else
                  "리그 메인/플레이 방식 선택 화면이나 경기 중에 [▶ 시작]을 누르세요")
         self.log(f"선택: {self.mode_name()} ({where})")
+
+    def change_season(self):
+        rev = {v: k for k, v in TIER_NAMES.items()}
+        tier = rev.get(self.season_tier_var.get(), "champions")
+        level = int(self.season_level_var.get() or 1)
+        self.cfg["season_auto"] = bool(self.season_auto_var.get())
+        self.cfg["season_league"] = {"tier": tier, "level": level}
+        save_config(self.cfg)
+        if self.cfg["season_auto"]:
+            self.log(f"시즌이 끝나면 다음 시즌 '{TIER_NAMES[tier]} {level}' 리그로 계속 진행해요.")
+        else:
+            self.log("시즌이 끝나면 멈춰요.")
 
     def change_week(self):
         self.cfg["rc_week"] = ["star" if v.get() == "스갱" else "point" for v in self.week_vars]

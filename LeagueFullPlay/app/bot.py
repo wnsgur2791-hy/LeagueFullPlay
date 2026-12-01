@@ -27,6 +27,10 @@ class Brain:
         self.sim_switches = 0
         self.last_action = {}
         self.kind = None           # 지금 경기 종류: 'full' / 'highlight' (빈 곳 탭 위치에 씀)
+        self.quiet_until = 0.0     # 시즌 마무리 화면 동안 빈 곳 탭 멈춤
+        self.ls_taps = 0           # 참가 리그 선택: 칸을 누른 횟수
+        self.ls_swipes = 0         # 참가 리그 선택: 드래그 횟수
+        self.rw_taps = 0           # 보상 선택: 카드를 누른 횟수
         self.reset_game()
 
     def reset_game(self):
@@ -69,8 +73,13 @@ class Brain:
         def has(name):
             return info[name][0]
 
+        season = self._season_step(info, now, has, taps, logs)
         alert = has("alert_sim") or (has("alert_ok") and (has("menu_sim") or has("menu_continue")))
-        if alert:
+        if season:
+            screen, stop = season
+            neutral_ok = False
+            self.quiet_until = now + 6
+        elif alert:
             screen = "알림(시뮬레이션 전환)"
             # 우리가 전환하려던 경기면 확인 (이미 전환됐다고 기록돼 있어도 창이 떠 있으면 누름)
             if self.need_sim and self._ready("alert_ok", now, cd):
@@ -198,8 +207,142 @@ class Brain:
         # 일시정지 → 메뉴 → 알림 확인 중에는 빈 곳 탭을 멈춤 (바깥 탭으로 창이 닫히지 않게)
         if self.sim_seq_since and cfg["pause_neutral_tap_during_sim_switch"]:
             neutral_ok = False
+        if now < self.quiet_until:               # 시즌 마무리 화면 사이(창이 바뀌는 중)에는 빈 곳 탭 안 함
+            neutral_ok = False
         taps = [t for t in taps if t]
         return screen, taps, logs, (self._neutral_point() if neutral_ok else None), stop
+
+    # ------------------------------------------------------------------ 시즌 마무리
+    def _sp(self, name):
+        return tuple(SEASON_POINTS[name])
+
+    def _season_step(self, info, now, has, taps, logs):
+        """144경기·포스트시즌이 끝난 뒤 화면들. 처리했으면 (화면 이름, 멈춤 사유), 아니면 None"""
+        if "rd_header" not in info:
+            return None
+        cfg = self.cfg
+        auto = cfg.get("season_auto", True)
+        off_stop = "시즌이 끝나서 멈췄어요. ('다음 시즌까지 자동 진행'이 꺼져 있어요)"
+
+        if has("al_skip"):
+            if self._ready("al_skip", now, 2.5):
+                taps.append(self._sp("alert_ok"))
+                logs.append("리그 결과 화면 스킵 → 확인")
+            return "알림(결과 화면 스킵)", None
+        if has("al_reward"):
+            if self._ready("al_reward", now, 2.5):
+                taps.append(self._sp("alert_ok"))
+                logs.append("보상 선택 → 확인")
+            return "알림(보상 선택)", None
+        if has("rw_title"):
+            if not auto:
+                return "리그 랭크 보상 선택", off_stop
+            if info.get("_rw_ready"):
+                if self._ready("rw_select", now, 3.0):
+                    taps.append(self._sp("reward_select"))
+                    logs.append("보상 선택 버튼")
+                    self.rw_taps = 0
+            elif self._ready("rw_card", now, 3.0):
+                self.rw_taps += 1
+                if self.rw_taps > 4:
+                    return "리그 랭크 보상 선택", "보상 카드를 눌러도 선택되지 않아서 멈췄어요."
+                taps.append(self._sp("reward_card"))
+                logs.append("보상: 왼쪽 위 카드 선택")
+            return "리그 랭크 보상 선택", None
+        if has("ls_title"):
+            if not auto:
+                return "참가 리그 선택", off_stop
+            return "참가 리그 선택", self._league_select(info, now, taps, logs)
+        if has("ns_title"):
+            if self._ready("ns", now, 3.0):
+                taps.append(self._sp("new_season"))
+                logs.append("NEW SEASON → 화면 터치")
+                self.ls_taps = self.ls_swipes = 0
+            return "새 시즌 시작", None
+        if has("pw_title"):
+            if self._ready("pw", now, 3.0):
+                taps.append(self._sp("power_x"))
+                logs.append("팀 전력 순위 → 닫기")
+            return "팀 전력 순위", None
+        if has("ss_end"):
+            if self._ready("ss_end", now, 3.0):
+                taps.append(self._pt(info, "ss_purple_ok", (384, 1191)))
+                logs.append("리그 종료 → 확인")
+            return "리그 종료", None
+        if has("ss_skip") and has("ss_purple_ok"):
+            if not auto:
+                return "시리즈·시즌 결과", off_stop
+            if self._ready("ss_skip", now, 3.0):
+                taps.append(self._pt(info, "ss_skip", self._sp("skip")))
+                logs.append("결과 화면 → 스킵")
+            return "시리즈·시즌 결과", None
+        if has("ss_pennant"):
+            if self._ready("ss_pennant", now, 3.0):
+                taps.append(self._pt(info, "ss_purple_ok", (384, 1136)))
+                logs.append("페넌트레이스 종료 → 확인")
+            return "페넌트레이스 종료", None
+        if has("rd_header") and has("rd_ok") and not has("round_again"):
+            if self._ready("rd_ok", now, self.cfg["round_cooldown_sec"]):
+                self.games_done += 1
+                logs.append(f"경기 완료 ({self.games_done}경기째) → 확인")
+                self.reset_game()
+                limit = int(cfg.get("max_games", 0) or 0)
+                if limit and self.games_done >= limit:
+                    return "라운드 결과(확인)", f"설정한 {limit}경기를 모두 진행했습니다."
+                taps.append(self._pt(info, "rd_ok", self._sp("rd_ok")))
+            return "라운드 결과(확인)", None
+        if has("main_playball") and has("lg_tabs") and not has("main_title"):
+            if self._ready("main_playball", now, 3.0):
+                taps.append(self._pt(info, "main_playball", self._sp("post_playball")))
+                logs.append("포스트시즌 메인 → PLAY BALL")
+            return "포스트시즌 메인", None
+        if has("ss_purple_ok") and auto:
+            # 처음 보는 결과·안내 화면 (탈락 등): 보라색 확인
+            if self._ready("ss_purple", now, 4.0):
+                taps.append(self._pt(info, "ss_purple_ok", (384, 1136)))
+                logs.append("안내 화면 → 확인")
+            return "안내 화면(확인)", None
+        return None
+
+    def _league_select(self, info, now, taps, logs):
+        want = self.cfg.get("season_league") or {"tier": "champions", "level": 1}
+        tier, level = want.get("tier", "champions"), int(want.get("level", 1))
+        name = f"{TIER_NAMES.get(tier, tier)} {level}"
+        cols, sel = info.get("_ls_cols") or {}, info.get("_ls_sel") or []
+        row_y = SEASON_ROWS[level - 1]
+        if (tier, level) in sel:
+            if self._ready("ls_ok", now, 3.0):
+                taps.append(self._sp("league_ok"))
+                logs.append(f"다음 시즌 리그 '{name}' 선택됨 → 확인")
+            return None
+        if tier in cols:
+            cx = cols[tier]
+            if cx < 100 or cx > 668:                 # 화면 가장자리: 가운데로 끌어옴
+                if self._ready("ls_swipe", now, 2.5):
+                    self.ls_swipes += 1
+                    taps.append(("swipe", cx, 526, 384, 526))
+                return self._ls_limit(name)
+            if self._ready("ls_tap", now, 2.5):
+                self.ls_taps += 1
+                if self.ls_taps > 3:
+                    return f"'{name}' 리그를 눌러도 선택되지 않아서 멈췄어요. (아직 열리지 않은 리그일 수 있어요)"
+                taps.append((cx, row_y))
+                logs.append(f"다음 시즌 리그 '{name}' 누름")
+            return None
+        # 원하는 리그가 안 보임: 보이는 리그와 순서를 비교해서 드래그
+        order = SEASON_TIERS
+        seen = [order.index(t) for t in cols if t in order]
+        go_right = (not seen) or order.index(tier) > max(seen)
+        if self._ready("ls_swipe", now, 2.5):
+            self.ls_swipes += 1
+            taps.append(("swipe", 600, 526, 200, 526) if go_right else ("swipe", 170, 526, 570, 526))
+            logs.append(f"'{name}' 리그를 찾으려고 {'왼쪽' if go_right else '오른쪽'}으로 드래그")
+        return self._ls_limit(name)
+
+    def _ls_limit(self, name):
+        if self.ls_swipes > 12:
+            return f"참가 리그 선택 화면에서 '{name}' 리그를 찾지 못해서 멈췄어요."
+        return None
 
     def cfg_card(self, want):
         cards = self.cfg.get("_select_cards") or {}
@@ -479,6 +622,12 @@ class TnBrain:
         return screen, [t for t in taps if t], logs, None, stop
 
 
+SEASON_POINTS = {}
+SEASON_ROWS = [356, 526, 696]
+SEASON_TIERS = ["beginner", "amateur", "expert", "master", "major", "allstar", "challenger", "worldclass", "champions"]
+TIER_NAMES = {"beginner": "비기너", "amateur": "아마추어", "expert": "익스퍼트", "master": "마스터",
+              "major": "메이저", "allstar": "올스타", "challenger": "챌린저", "worldclass": "월드 클래스",
+              "champions": "챔피언스"}
 TN_POINTS = {}
 RC_POINTS = {}
 WEEK = ["월", "화", "수", "목", "금", "토", "일"]
@@ -500,6 +649,9 @@ def make_brain(cfg, vision=None):
         RC_POINTS.update(vision.rc.get("points", {}))
     if vision is not None and vision.tn:
         TN_POINTS.update(vision.tn.get("points", {}))
+    if vision is not None and vision.season:
+        SEASON_POINTS.update(vision.season.get("points", {}))
+        SEASON_ROWS[:] = vision.season.get("rows", SEASON_ROWS)
     if cfg.get("mode") == "tournament":
         return TnBrain(cfg)
     if str(cfg.get("mode", "")).startswith("rc_"):
@@ -577,6 +729,11 @@ class Bot(threading.Thread):
                     break
 
                 for pt in taps:
+                    if pt[0] == "swipe":
+                        x1, y1 = self.to_device(pt[1:3], sx, sy)
+                        x2, y2 = self.to_device(pt[3:5], sx, sy)
+                        self.adb.swipe(x1, y1, x2, y2)
+                        continue
                     x, y = self.to_device(pt, sx, sy)
                     self.adb.tap(x, y)
 

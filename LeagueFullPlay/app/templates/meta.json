@@ -549,5 +549,361 @@
    360,
    1300
   ]
+ },
+ "rd_header": {
+  "box": [
+   64,
+   306,
+   704,
+   351
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "rd_ok": {
+  "box": [
+   394,
+   1221,
+   701,
+   1291
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "ss_pennant": {
+  "box": [
+   212,
+   241,
+   556,
+   296
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "ss_purple_ok": {
+  "box": [
+   344,
+   1116,
+   424,
+   1156
+  ],
+  "margin": 40,
+  "threshold": 0.75,
+  "search": [
+   120,
+   1040,
+   650,
+   1320
+  ]
+ },
+ "lg_tabs": {
+  "box": [
+   12,
+   152,
+   756,
+   211
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "ss_skip": {
+  "box": [
+   637,
+   107,
+   745,
+   147
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "al_skip": {
+  "box": [
+   219,
+   656,
+   549,
+   688
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "al_reward": {
+  "box": [
+   267,
+   656,
+   501,
+   688
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "rw_title": {
+  "box": [
+   319,
+   146,
+   614,
+   196
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "ss_end": {
+  "box": [
+   294,
+   271,
+   474,
+   328
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "ls_title": {
+  "box": [
+   274,
+   91,
+   494,
+   141
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "ns_title": {
+  "box": [
+   194,
+   751,
+   574,
+   811
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "pw_title": {
+  "box": [
+   269,
+   161,
+   499,
+   218
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "hd_beginner": {
+  "box": [
+   42,
+   226,
+   179,
+   266
+  ],
+  "margin": 40,
+  "threshold": 0.8,
+  "search": [
+   0,
+   210,
+   768,
+   282
+  ]
+ },
+ "hd_amateur": {
+  "box": [
+   249,
+   226,
+   386,
+   266
+  ],
+  "margin": 40,
+  "threshold": 0.8,
+  "search": [
+   0,
+   210,
+   768,
+   282
+  ]
+ },
+ "hd_expert": {
+  "box": [
+   456,
+   226,
+   593,
+   266
+  ],
+  "margin": 40,
+  "threshold": 0.8,
+  "search": [
+   0,
+   210,
+   768,
+   282
+  ]
+ },
+ "hd_master": {
+  "box": [
+   175,
+   226,
+   312,
+   266
+  ],
+  "margin": 40,
+  "threshold": 0.8,
+  "search": [
+   0,
+   210,
+   768,
+   282
+  ]
+ },
+ "hd_major": {
+  "box": [
+   382,
+   226,
+   519,
+   266
+  ],
+  "margin": 40,
+  "threshold": 0.8,
+  "search": [
+   0,
+   210,
+   768,
+   282
+  ]
+ },
+ "hd_allstar": {
+  "box": [
+   589,
+   226,
+   726,
+   266
+  ],
+  "margin": 40,
+  "threshold": 0.8,
+  "search": [
+   0,
+   210,
+   768,
+   282
+  ]
+ },
+ "hd_challenger": {
+  "box": [
+   175,
+   226,
+   312,
+   266
+  ],
+  "margin": 40,
+  "threshold": 0.8,
+  "search": [
+   0,
+   210,
+   768,
+   282
+  ]
+ },
+ "hd_worldclass": {
+  "box": [
+   372,
+   226,
+   529,
+   266
+  ],
+  "margin": 40,
+  "threshold": 0.8,
+  "search": [
+   0,
+   210,
+   768,
+   282
+  ]
+ },
+ "hd_champions": {
+  "box": [
+   589,
+   226,
+   726,
+   266
+  ],
+  "margin": 40,
+  "threshold": 0.8,
+  "search": [
+   0,
+   210,
+   768,
+   282
+  ]
+ },
+ "_season": {
+  "points": {
+   "rd_ok": [
+    547,
+    1256
+   ],
+   "skip": [
+    691,
+    127
+   ],
+   "alert_ok": [
+    507,
+    856
+   ],
+   "reward_card": [
+    261,
+    538
+   ],
+   "reward_select": [
+    577,
+    1258
+   ],
+   "league_ok": [
+    384,
+    1224
+   ],
+   "new_season": [
+    384,
+    1000
+   ],
+   "power_x": [
+    384,
+    1306
+   ],
+   "post_playball": [
+    384,
+    1096
+   ]
+  },
+  "reward_btn_box": [
+   490,
+   1236,
+   666,
+   1280
+  ],
+  "rows": [
+   356,
+   526,
+   696
+  ],
+  "row_bounds": [
+   [
+    274,
+    441
+   ],
+   [
+    443,
+    610
+   ],
+   [
+    612,
+    779
+   ]
+  ],
+  "tiers": [
+   "beginner",
+   "amateur",
+   "expert",
+   "master",
+   "major",
+   "allstar",
+   "challenger",
+   "worldclass",
+   "champions"
+  ]
  }
 }

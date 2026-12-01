@@ -32,5 +32,10 @@
     "star",
     "star"
   ],
-  "rc_series_timeout_sec": 900
+  "rc_series_timeout_sec": 900,
+  "season_auto": true,
+  "season_league": {
+    "tier": "champions",
+    "level": 1
+  }
 }

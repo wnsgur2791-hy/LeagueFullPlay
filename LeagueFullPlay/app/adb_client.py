@@ -101,3 +101,7 @@ class Adb:
 
     def tap(self, x, y):
         self._run(["shell", "input", "tap", str(int(x)), str(int(y))], timeout=10)
+
+    def swipe(self, x1, y1, x2, y2, ms=800):
+        self._run(["shell", "input", "swipe", str(int(x1)), str(int(y1)), str(int(x2)), str(int(y2)), str(int(ms))],
+                  timeout=15)

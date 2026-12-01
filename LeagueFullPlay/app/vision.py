@@ -25,6 +25,10 @@ def imread_any(path):
     return cv2.imdecode(data, cv2.IMREAD_COLOR)
 
 
+SEASON_PREFIX = ("rd_", "ss_", "lg_", "al_", "rw_", "ls_", "ns_", "pw_", "hd_")
+SEASON_QUIET_OK = {"result_next", "main_playball", "alert_ok", "select_start", "mvp_next"}
+
+
 class Vision:
     def __init__(self, template_dir):
         with open(os.path.join(template_dir, "meta.json"), encoding="utf-8") as f:
@@ -33,6 +37,7 @@ class Vision:
         self.select_cards = meta.pop("_select_cards", {})
         self.rc = meta.pop("_rc", {})
         self.tn = meta.pop("_tn", {})
+        self.season = meta.pop("_season", {})
         self.templates = {}
         for name, info in meta.items():
             img = imread_any(os.path.join(template_dir, name + ".png"))
@@ -178,14 +183,51 @@ class Vision:
         r, g, b = self._rgb(norm, self.tn["left_btn_box"])
         return float(((b > 180) & (r < 80) & (b > g + 60)).mean()) > 0.3
 
+    # ---------- 시즌 마무리 (리그 144경기 뒤) ----------
+    @staticmethod
+    def _yellow(norm, box):
+        x1, y1, x2, y2 = [int(v) for v in box]
+        x1, y1 = max(0, x1), max(0, y1)
+        a = norm[y1:y2, x1:x2].astype(np.int16)
+        return int(((a[..., 2] > 200) & (a[..., 1] > 190) & (a[..., 0] < 90)).sum())
+
+    def season_league_info(self, norm, info):
+        """참가 리그 선택 화면: 보이는 리그 열 {등급: 가운데 x}, 노란 테두리로 선택된 칸 [(등급, 단계)]"""
+        cols = {}
+        for t in self.season["tiers"]:
+            ok, _s, pt = info.get("hd_" + t, (False, 0, None))
+            if ok and pt:
+                cols[t] = pt[0]
+        sel = []
+        for t, cx in cols.items():
+            for lv, (a, b) in enumerate(self.season["row_bounds"], start=1):
+                if self._yellow(norm, (cx - 95, a, cx + 95, b)) > 1000:
+                    sel.append((t, lv))
+        return cols, sel
+
     def analyze(self, norm):
         """화면에서 필요한 모든 정보를 한 번에 계산"""
         info = {}
+        season = [n for n in self.templates if n.startswith(SEASON_PREFIX)]
         for name in self.templates:
+            if name in season:
+                continue
             ok, score, pt = self.found(norm, name)
             info[name] = (ok, score, pt)
+        # 시즌 마무리 화면 템플릿은 경기 중이 아닐 때만 찾음 (매 장면 계산 시간을 아끼려고)
+        busy = any(info[n][0] for n in info if n not in SEASON_QUIET_OK)
+        for name in season:
+            if busy or (name.startswith("hd_") and not info.get("ls_title", (False,))[0]):
+                info[name] = (False, 0.0, None)
+            else:
+                info[name] = self.found(norm, name)
         info["_yellow135"] = self.gauge_135_yellow(norm)
         info["_selected"] = self.selected_card(norm) if info.get("select_title", (False,))[0] else None
+        if self.season:
+            info["_ls_cols"], info["_ls_sel"] = (self.season_league_info(norm, info)
+                                                 if info.get("ls_title", (False,))[0] else ({}, []))
+            info["_rw_ready"] = (self._yellow(norm, self.season["reward_btn_box"]) > 1500
+                                 if info.get("rw_title", (False,))[0] else None)
         if self.tn:
             info["_tn_quick"] = (self.tn_quick_selected(norm)
                                  if info.get("select_title", (False,))[0] else None)
