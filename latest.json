@@ -1,16 +1,15 @@
 {
- "version": "1.7.0",
- "ref": "49445ab1f6e279704cdbec8067a3e883e08f56f0",
+ "version": "1.7.1",
+ "ref": "c9da3a76003b8adf7a23cc077bcfabb51be1e644",
  "prog_dir": "LeagueFullPlay",
  "notes": [
-  "숙제 버튼: 리그 → 랭챌 → 홈런레이스 → 스페셜매치를 체크한 것만 홈을 거쳐 이어서 진행",
-  "홈런레이스·스페셜매치 단독 모드 추가",
-  "랭챌: 일요일엔 갱신을 못 해도 남은 5경기까지 진행"
+  "숙제: 모드 카드를 누른 뒤 로비가 뜰 때까지 기다림 (전환 중 화면을 홈·다른 로비로 잘못 보고 누르던 문제)",
+  "숙제: 진행 중 홈으로 나와 있으면 다시 들어가서 이어서 진행"
  ],
  "files": {
   "app/adb_client.py": "7ed83571ffc698034927f2a7f1c212b8d7b5a835d71dd1e9575a29f234fb30bb",
   "app/app.py": "8fa5dc86734da12bdfc99c93e39b9d13a03ec6b4eddf537a3718c61687359721",
-  "app/bot.py": "3b0c8f9a82ddafea57f666f09e731e4fb8cba55534e78fe6a527d0299fcbd18e",
+  "app/bot.py": "c1a356eed6e8fea8664c3741f3bf2e28daaa054446481425159f07fa7e08a646",
   "app/config_default.json": "355f54800c11a266482988cf713f4b4506630be90cd4262290a6447d1c0ccf3a",
   "app/launcher.py": "97213f4bbc62384278f8f47732c1b7fba5f83586ccb810667648f5f250657746",
   "app/report.py": "e9bc69a5773a4f81d32e4733a006e9c19717efd22972646ae16a4487b59f584b",
@@ -87,7 +86,7 @@
   "app/templates/tn_rewards.png": "9ad040001fb3947e909aca2cdc6d4e398d9202f78812abe2cef119ac999816be",
   "app/templates/tn_win.png": "8de256bc86052458c914eb7bd0bb5740b0731b2f417cd0f05612a7382bc767b0",
   "app/updater.py": "6d9cccbea3ed6edecd9e6e23c1720b1ce213358152e312c6a5380fe7d1b56c8e",
-  "app/version.py": "f37ab21206eb5a2beb316523eadef2d34d466513148b7cba457983cf61532030",
+  "app/version.py": "3001bddcd6f1f144b7a37a979e0d177ab78b63fdf81962e08f6cd4438791317e",
   "app/vision.py": "3e954261500eae8c54ed759363fc97b540e8e786defc25e4aa531512f3c4e021",
   "requirements.txt": "bde984a7073014854a116de0a82ed437ed8ac9e9bd847ac189dbea70ae86cc43",
   "사용법.txt": "d5b88a79daf0d6a30225cb54bb867c9e486562a1c446345e094701d69f0cf845"
