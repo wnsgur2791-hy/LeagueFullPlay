@@ -904,12 +904,35 @@ class HwBrain:
         return self.sub.games_done if self.sub else 0
 
     @property
+    def progress(self):
+        """숙제 전체 진행을 한 줄로: 랭챌 ✔ → 홈런레이스 진행 중 (3/5) → 스페셜매치 대기"""
+        hw = self.cfg.get("hw") or {}
+        parts = []
+        for i, (key, name) in enumerate(self.tasks):
+            if i < self.idx:
+                parts.append(f"{name} ✔")
+            elif i > self.idx:
+                parts.append(f"{name} 대기")
+            else:
+                n = (hw.get(key) or {}).get("n", 0)
+                done = self.sub.games_done if self.sub else 0
+                if self.phase == "leave":
+                    parts.append(f"{name} ✔ (홈으로 나가는 중)")
+                elif self.phase == "goto" and self.sub is None:
+                    parts.append(f"{name} 들어가는 중")
+                elif key == "rc":
+                    parts.append(f"{name} 진행 중 (연속 경기 {done}번)")
+                else:
+                    parts.append(f"{name} 진행 중 ({done}/{n})")
+        return "숙제: " + " → ".join(parts)
+
+    @property
     def sim_switches(self):
         return self.sub.sim_switches if self.sub else 0
 
     def want(self, name):
         if self.phase == "run" and self.sub is not None:
-            if name == "nav_home":
+            if name in ("nav_home", "nav_ad"):
                 return True
             w = getattr(self.sub, "want", None)
             return w(name) if w else not name.startswith(("hr_", "sp_", "nav_"))
@@ -950,6 +973,14 @@ class HwBrain:
             return "홈", [], ["숙제를 모두 끝냈어요!"], None, "숙제를 모두 끝냈어요."
         key, name = self.tasks[self.idx]
         tag = f"[숙제 {self.idx + 1}/{len(self.tasks)} {name}] "
+
+        if has("nav_ad"):
+            # 홈 화면 광고창: [오늘은 그만보기]
+            if self._ready("ad", now, 3.0):
+                taps.append(_hp("ad_close"))
+                logs.append(f"{tag}홈 광고창 → 오늘은 그만보기")
+            self.home_in_run = None
+            return tag + "홈 광고창", taps, logs, None, None
 
         if self.phase == "run":
             if has("nav_home"):
@@ -1139,7 +1170,8 @@ class Bot(threading.Thread):
                     self.on_log(l)
                 if screen != last_screen:
                     last_screen = screen
-                self.on_status(screen, self.brain.games_done, self.brain.sim_switches)
+                self.on_status(screen, self.brain.games_done, self.brain.sim_switches,
+                               getattr(self.brain, "progress", ""))
 
                 if not screen.endswith("알 수 없음"):
                     last_known = now

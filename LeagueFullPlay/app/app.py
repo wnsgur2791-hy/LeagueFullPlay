@@ -1,4 +1,4 @@
-"""리그 풀플레이 - 컴투스 프로야구 V26 리그모드 직접플레이 자동 진행 프로그램"""
+"""컴프야 매크로 - 컴투스 프로야구 V26 리그·랭챌·토너먼트·홈런레이스·스페셜매치·숙제 자동 진행 프로그램"""
 import json
 import os
 import queue
@@ -108,6 +108,7 @@ TEMPLATE_NAMES = {
     "nav_home": "홈 화면 '플레이 볼'",
     "nav_mode": "모드 선택 화면 '리그 모드'",
     "nav_back": "로비 아래 '뒤로가기'",
+    "nav_ad": "홈 광고창 '오늘은 그만보기'",
     "hr_play": "홈런레이스 PLAY HOMERUN RACE",
     "hr_plus": "홈런레이스 출전선수 빈 칸(+)",
     "hr_reg": "홈런레이스 선수 등록",
@@ -137,15 +138,19 @@ def _defaults():
 def load_config():
     """기본 설정 위에 내 설정(config.json)을 덮어씀. 새 버전에서 생긴 설정은 기본값으로 채워짐"""
     cfg = _defaults()
+    mine = {}
     try:
         with open(USER_CONFIG, encoding="utf-8") as f:
-            cfg.update(json.load(f))
+            mine = json.load(f)
+        cfg.update(mine)
     except FileNotFoundError:
         pass
     except Exception as e:
         print(f"config.json을 읽지 못해서 기본 설정을 씁니다: {e}")
     if cfg.get("mode") in ("rc_point", "rc_star"):     # v1.4.1까지의 포갱/스갱 선택 → 요일별 갱신으로
         cfg["mode"] = "rc_custom"
+    if "max_by" not in mine and mine.get("max_games"):  # v1.7까지 하나였던 최대 횟수 → 그 모드 칸으로
+        cfg["max_by"] = dict(cfg["max_by"], **{macro_key(cfg.get("mode")): int(mine["max_games"])})
     return cfg
 
 
@@ -157,10 +162,49 @@ def save_config(cfg):
         json.dump(mine, f, ensure_ascii=False, indent=2)
 
 
+MACRO_MODES = [("league", "리그"), ("rc", "랭챌"), ("tournament", "토너먼트"),
+               ("homerun", "홈런레이스"), ("special", "스페셜매치")]
+MACRO_HINT = {
+    "league": "리그 메인 / 플레이 방식 선택 화면이나 경기 중에 [▶ 시작]을 누르세요.",
+    "rc": "랭킹챌린지 로비에서 [▶ 시작]을 누르세요. 선발 배치는 건드리지 않아요.",
+    "tournament": "토너먼트 메인(PLAY BALL 화면)에서 [▶ 시작]을 누르세요.",
+    "homerun": "홈런레이스 로비에서 [▶ 시작]을 누르세요.",
+    "special": "스페셜매치 요일 경기 목록에서 [▶ 시작]을 누르세요. (맨 위 경기, LV.1, 랜덤픽)",
+}
+MAX_LABEL = {"league": "최대 경기 수", "rc": "최대 연속 경기 수", "tournament": "바퀴 수",
+             "homerun": "경기 수", "special": "경기 수"}
+
+
+def macro_key(mode):
+    """설정의 mode 값 → 매크로 탭 버튼 이름"""
+    if mode in ("full", "highlight"):
+        return "league"
+    if str(mode).startswith("rc_"):
+        return "rc"
+    return mode if mode in ("tournament", "homerun", "special") else "league"
+
+
+def set_window_icon(root):
+    try:
+        from ctypes import windll
+        windll.shell32.SetCurrentProcessExplicitAppUserModelID("compya.macro")   # 작업표시줄도 이 아이콘으로
+    except Exception:
+        pass
+    try:
+        root.iconbitmap(default=os.path.join(APP_DIR, "icon.ico"))
+    except Exception:
+        try:
+            root._icon = tk.PhotoImage(file=os.path.join(APP_DIR, "icon.png"))
+            root.iconphoto(True, root._icon)
+        except Exception:
+            pass
+
+
 class App:
     def __init__(self, root):
         self.root = root
-        root.title(f"리그 풀플레이 v{VERSION}")
+        root.title(f"컴프야 매크로 v{VERSION}")
+        set_window_icon(root)
         self.cfg = load_config()
         self.vision = Vision(os.path.join(APP_DIR, "templates"))
         self.adb = None
@@ -169,23 +213,37 @@ class App:
         self.started_at = None
         os.makedirs("logs", exist_ok=True)
         self.log_path = os.path.join("logs", f"log_{datetime.now():%Y%m%d}.txt")
-
         self.vision.set_thresholds(self.cfg.get("thresholds"))
         pad = {"padx": 8, "pady": 4}
-        nb = ttk.Notebook(root)
-        nb.pack(fill="both", expand=True)
-        main = ttk.Frame(nb)
-        adv = ttk.Frame(nb)
-        nb.add(main, text="실행")
-        nb.add(adv, text="고급 설정")
-        self.build_advanced(adv)
-        top = ttk.Frame(main)
+
+        # ---- 맨 위: 연결 상태 · 업데이트 ----
+        top = ttk.Frame(root)
         top.pack(fill="x", **pad)
         self.conn_var = tk.StringVar(value="연결 안 됨")
         ttk.Label(top, text="LDPlayer:").pack(side="left")
         ttk.Label(top, textvariable=self.conn_var).pack(side="left", padx=6)
+        self.btn_update = ttk.Button(top, text="업데이트 확인", command=self.check_update)
+        self.btn_update.pack(side="right")
+        self.auto_upd_var = tk.BooleanVar(value=self.cfg.get("auto_update", True))
+        ttk.Checkbutton(top, text="켤 때 자동 업데이트", variable=self.auto_upd_var,
+                        command=self.toggle_auto_update).pack(side="right", padx=8)
 
-        btns = ttk.Frame(main)
+        # ---- 탭: 매크로 / 숙제 / 고급 설정 ----
+        self.nb = ttk.Notebook(root)
+        self.nb.pack(fill="x", padx=6)
+        self.tab_macro = ttk.Frame(self.nb)
+        self.tab_hw = ttk.Frame(self.nb)
+        adv = ttk.Frame(self.nb)
+        self.nb.add(self.tab_macro, text="  매크로  ")
+        self.nb.add(self.tab_hw, text="  숙제  ")
+        self.nb.add(adv, text="  고급 설정  ")
+        self.build_macro_tab(self.tab_macro)
+        self.build_hw_tab(self.tab_hw)
+        self.build_advanced(adv)
+        self.nb.bind("<<NotebookTabChanged>>", lambda e: self.on_tab_changed())
+
+        # ---- 공통: 버튼 · 진행 상황 · 로그 ----
+        btns = ttk.Frame(root)
         btns.pack(fill="x", **pad)
         self.btn_connect = ttk.Button(btns, text="연결 확인", command=self.connect)
         self.btn_start = ttk.Button(btns, text="▶ 시작", command=self.start)
@@ -196,136 +254,260 @@ class App:
         for b in (self.btn_connect, self.btn_start, self.btn_stop, self.btn_save, self.btn_test, self.btn_report):
             b.pack(side="left", padx=3)
 
-        modef = ttk.LabelFrame(main, text="무엇을 돌릴까요?")
-        modef.pack(fill="x", **pad)
-        self.mode_var = tk.StringVar(value=self.cfg.get("mode", "full"))
-        r1 = ttk.Frame(modef)
-        r1.pack(fill="x", padx=6, pady=2)
-        ttk.Label(r1, text="리그 모드", width=10).pack(side="left")
-        for text, val in (("풀플레이", "full"), ("하이라이트", "highlight")):
-            ttk.Radiobutton(r1, text=text, value=val, variable=self.mode_var,
-                            command=self.change_mode).pack(side="left", padx=6)
-        r1b = ttk.Frame(modef)
-        r1b.pack(fill="x", padx=6, pady=2)
-        ttk.Label(r1b, text="시즌 끝나면", width=10).pack(side="left")
-        self.season_auto_var = tk.BooleanVar(value=self.cfg.get("season_auto", True))
-        ttk.Checkbutton(r1b, text="다음 시즌까지 자동 진행 → 다음 시즌 리그:", variable=self.season_auto_var,
-                        command=self.change_season).pack(side="left", padx=6)
-        lg = self.cfg.get("season_league") or {"tier": "champions", "level": 1}
-        self.season_tier_var = tk.StringVar(value=TIER_NAMES.get(lg.get("tier"), "챔피언스"))
-        cb = ttk.Combobox(r1b, textvariable=self.season_tier_var, state="readonly", width=9,
-                          values=[TIER_NAMES[t] for t in SEASON_TIERS])
-        cb.pack(side="left")
-        cb.bind("<<ComboboxSelected>>", lambda e: self.change_season())
-        self.season_level_var = tk.StringVar(value=str(lg.get("level", 1)))
-        cb = ttk.Combobox(r1b, textvariable=self.season_level_var, state="readonly", width=3, values=("1", "2", "3"))
-        cb.pack(side="left", padx=4)
-        cb.bind("<<ComboboxSelected>>", lambda e: self.change_season())
-        r2 = ttk.Frame(modef)
-        r2.pack(fill="x", padx=6, pady=2)
-        ttk.Label(r2, text="랭킹챌린지", width=10).pack(side="left")
-        ttk.Radiobutton(r2, text="요일별 갱신 (아래 표대로 포갱/스갱)", value="rc_custom", variable=self.mode_var,
-                        command=self.change_mode).pack(side="left", padx=6)
-        r2b = ttk.Frame(modef)
-        r2b.pack(fill="x", padx=6, pady=2)
-        ttk.Label(r2b, text="이벤트", width=10).pack(side="left")
-        ttk.Radiobutton(r2b, text="토너먼트 (빠른 진행으로 16강~결승 반복)", value="tournament",
-                        variable=self.mode_var, command=self.change_mode).pack(side="left", padx=6)
-        warn = tk.Label(r2b, text=" ! ", fg="white", bg="#e08a00", font=("", 9, "bold"), cursor="hand2")
-        warn.pack(side="left")
-        add_tooltip(warn, TN_WARNING)
-        warn.bind("<Button-1>", lambda e: messagebox.showwarning("토너먼트 매크로 주의", TN_WARNING))
-        r2c = ttk.Frame(modef)
-        r2c.pack(fill="x", padx=6, pady=2)
-        ttk.Label(r2c, text="기타 모드", width=10).pack(side="left")
-        ttk.Radiobutton(r2c, text="홈런레이스", value="homerun", variable=self.mode_var,
-                        command=self.change_mode).pack(side="left", padx=6)
-        ttk.Radiobutton(r2c, text="스페셜매치 (요일 경기 LV.1 랜덤픽)", value="special", variable=self.mode_var,
-                        command=self.change_mode).pack(side="left", padx=6)
-        r3 = ttk.Frame(modef)
-        r3.pack(fill="x", padx=6, pady=(2, 6))
-        ttk.Label(r3, text="요일별 갱신", width=10).pack(side="left")
-        week = list(self.cfg.get("rc_week") or ["point"] * 7)
-        self.week_vars = []
-        for i, day in enumerate(WEEK):
-            ttk.Label(r3, text=day).pack(side="left", padx=(4, 1))
-            v = tk.StringVar(value="스갱" if week[i] == "star" else "포갱")
-            cb = ttk.Combobox(r3, textvariable=v, values=("포갱", "스갱"), width=4, state="readonly")
-            cb.pack(side="left")
-            cb.bind("<<ComboboxSelected>>", lambda e: self.change_week())
-            self.week_vars.append(v)
-        self.today_var = tk.StringVar()
-        ttk.Label(r3, textvariable=self.today_var, foreground="#1a6fb0").pack(side="left", padx=8)
-        self.update_today_label()
-
-        hwf = ttk.LabelFrame(main, text="숙제 (체크한 것만 순서대로, 하나 끝나면 홈으로 나왔다가 다음 것)")
-        hwf.pack(fill="x", **pad)
-        hw = self.cfg.get("hw") or {}
-        self.hw_vars = {}
-        hr1 = ttk.Frame(hwf)
-        hr1.pack(fill="x", padx=6, pady=(4, 2))
-        for key, label, has_n in (("league", "리그", True), ("rc", "랭챌(요일표대로)", False),
-                                  ("hr", "홈런레이스", True), ("sp", "스페셜매치", True)):
-            d = hw.get(key) or {}
-            on = tk.BooleanVar(value=d.get("on", True))
-            ttk.Checkbutton(hr1, text=label, variable=on, command=self.change_hw).pack(side="left", padx=(6, 2))
-            n = tk.StringVar(value=str(d.get("n", 0)))
-            if has_n:
-                sb = ttk.Spinbox(hr1, from_=1, to=200, width=4, textvariable=n, command=self.change_hw)
-                sb.pack(side="left")
-                sb.bind("<FocusOut>", lambda e: self.change_hw())
-                ttk.Label(hr1, text="경기").pack(side="left", padx=(1, 4))
-            self.hw_vars[key] = (on, n)
-        hr2 = ttk.Frame(hwf)
-        hr2.pack(fill="x", padx=6, pady=(2, 6))
-        ttk.Label(hr2, text="숙제의 리그 방식:").pack(side="left", padx=(6, 2))
-        style = (hw.get("league") or {}).get("style", "full")
-        self.hw_style_var = tk.StringVar(value="하이라이트" if style == "highlight" else "풀플레이")
-        cb = ttk.Combobox(hr2, textvariable=self.hw_style_var, values=("풀플레이", "하이라이트"),
-                          width=8, state="readonly")
-        cb.pack(side="left")
-        cb.bind("<<ComboboxSelected>>", lambda e: self.change_hw())
-        self.btn_hw = ttk.Button(hr2, text="📋 숙제 시작", command=lambda: self.start("homework"))
-        self.btn_hw.pack(side="left", padx=12)
-        ttk.Label(hr2, text="홈 화면이나 아무 로비에서 누르세요", foreground="#666").pack(side="left")
-
-        opt = ttk.Frame(main)
-        opt.pack(fill="x", **pad)
-        ttk.Label(opt, text="최대 횟수 (리그·홈런·스페셜 경기 / 랭챌 연속 경기 / 토너먼트 바퀴, 0 = 무제한):").pack(side="left")
-        self.max_var = tk.StringVar(value=str(self.cfg.get("max_games", 0)))
-        ttk.Spinbox(opt, from_=0, to=144, width=6, textvariable=self.max_var).pack(side="left", padx=6)
-        self.auto_upd_var = tk.BooleanVar(value=self.cfg.get("auto_update", True))
-        ttk.Checkbutton(opt, text="켤 때 자동 업데이트", variable=self.auto_upd_var,
-                        command=self.toggle_auto_update).pack(side="left", padx=10)
-        self.btn_update = ttk.Button(opt, text="업데이트 확인", command=self.check_update)
-        self.btn_update.pack(side="left")
-
-        stat = ttk.LabelFrame(main, text="진행 상황")
+        stat = ttk.LabelFrame(root, text="진행 상황")
         stat.pack(fill="x", **pad)
         self.screen_var = tk.StringVar(value="-")
+        self.hwline_var = tk.StringVar(value="")
         self.games_var = tk.StringVar(value="0")
         self.sim_var = tk.StringVar(value="0")
         self.time_var = tk.StringVar(value="00:00:00")
         self.games_label = tk.StringVar(value="완료한 경기")
         self.sim_label = tk.StringVar(value="시뮬레이션 전환")
-        rows = [(tk.StringVar(value="현재 화면"), self.screen_var), (self.games_label, self.games_var),
-                (self.sim_label, self.sim_var), (tk.StringVar(value="실행 시간"), self.time_var)]
-        for i, (k, v) in enumerate(rows):
-            ttk.Label(stat, textvariable=k).grid(row=i, column=0, sticky="w", padx=8, pady=2)
-            ttk.Label(stat, textvariable=v).grid(row=i, column=1, sticky="w", padx=8, pady=2)
+        ttk.Label(stat, text="현재 화면").grid(row=0, column=0, sticky="w", padx=8, pady=2)
+        ttk.Label(stat, textvariable=self.screen_var).grid(row=0, column=1, columnspan=3, sticky="w", padx=8)
+        self.hwline_label = ttk.Label(stat, textvariable=self.hwline_var, foreground="#1a6fb0")
+        self.hwline_label.grid(row=1, column=0, columnspan=4, sticky="w", padx=8, pady=2)
+        ttk.Label(stat, textvariable=self.games_label).grid(row=2, column=0, sticky="w", padx=8, pady=2)
+        ttk.Label(stat, textvariable=self.games_var, width=8).grid(row=2, column=1, sticky="w", padx=8)
+        ttk.Label(stat, textvariable=self.sim_label).grid(row=2, column=2, sticky="w", padx=8)
+        ttk.Label(stat, textvariable=self.sim_var, width=8).grid(row=2, column=3, sticky="w", padx=8)
+        ttk.Label(stat, text="실행 시간").grid(row=3, column=0, sticky="w", padx=8, pady=2)
+        ttk.Label(stat, textvariable=self.time_var).grid(row=3, column=1, sticky="w", padx=8)
 
-        logf = ttk.LabelFrame(main, text="로그")
+        logf = ttk.LabelFrame(root, text="로그")
         logf.pack(fill="both", expand=True, **pad)
-        self.log_box = tk.Text(logf, height=18, width=72, state="disabled", wrap="word")
+        self.log_box = tk.Text(logf, height=12, width=76, state="disabled", wrap="word")
         sb = ttk.Scrollbar(logf, command=self.log_box.yview)
         self.log_box.configure(yscrollcommand=sb.set)
         self.log_box.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
 
         root.protocol("WM_DELETE_WINDOW", self.on_close)
+        self.show_macro(self.macro_var.get(), quiet=True)
+        self.on_tab_changed()
         self.root.after(100, self.poll)
-        self.log(f"리그 풀플레이 v{VERSION}을 켰습니다. 먼저 [연결 확인]을 눌러주세요.")
+        self.log(f"컴프야 매크로 v{VERSION}을 켰습니다. 먼저 [연결 확인]을 눌러주세요.")
         self.root.after(3000, self.confirm_update)
+        self.root.after(5000, self.make_shortcut)
+
+    # ---------- 매크로 탭 ----------
+    def build_macro_tab(self, parent):
+        pad = {"padx": 8, "pady": 4}
+        bar = ttk.Frame(parent)
+        bar.pack(fill="x", padx=8, pady=(8, 4))
+        self.macro_var = tk.StringVar(value=macro_key(self.cfg.get("mode", "full")))
+        for key, name in MACRO_MODES:
+            tk.Radiobutton(bar, text=name, value=key, variable=self.macro_var, indicatoron=0, width=10,
+                           pady=5, selectcolor="#cfe3ff", relief="raised", offrelief="raised",
+                           command=lambda k=key: self.show_macro(k)).pack(side="left", padx=2)
+        self.panel_box = ttk.Frame(parent)
+        self.panel_box.pack(fill="x", **pad)
+        self.hint_var = tk.StringVar()
+        ttk.Label(parent, textvariable=self.hint_var, foreground="#666666").pack(anchor="w", padx=12, pady=(0, 8))
+
+        self.panels = {}
+        self.max_vars = {}
+        maxes = self.cfg.get("max_by") or {}
+        for key, _name in MACRO_MODES:
+            f = ttk.LabelFrame(self.panel_box, text=f"{_name} 설정")
+            self.panels[key] = f
+            v = tk.StringVar(value=str(maxes.get(key, 0)))
+            self.max_vars[key] = v
+
+        # 리그
+        f = self.panels["league"]
+        r = ttk.Frame(f)
+        r.pack(fill="x", padx=6, pady=3)
+        ttk.Label(r, text="방식", width=11).pack(side="left")
+        self.league_style_var = tk.StringVar(value="highlight" if self.cfg.get("mode") == "highlight" else "full")
+        for text, val in (("풀플레이", "full"), ("하이라이트", "highlight")):
+            ttk.Radiobutton(r, text=text, value=val, variable=self.league_style_var,
+                            command=self.change_mode).pack(side="left", padx=6)
+        r = ttk.Frame(f)
+        r.pack(fill="x", padx=6, pady=3)
+        ttk.Label(r, text="시즌 끝나면", width=11).pack(side="left")
+        self.season_auto_var = tk.BooleanVar(value=self.cfg.get("season_auto", True))
+        ttk.Checkbutton(r, text="다음 시즌까지 자동 진행 → 다음 시즌 리그:", variable=self.season_auto_var,
+                        command=self.change_season).pack(side="left", padx=6)
+        lg = self.cfg.get("season_league") or {"tier": "champions", "level": 1}
+        self.season_tier_var = tk.StringVar(value=TIER_NAMES.get(lg.get("tier"), "챔피언스"))
+        cb = ttk.Combobox(r, textvariable=self.season_tier_var, state="readonly", width=9,
+                          values=[TIER_NAMES[t] for t in SEASON_TIERS])
+        cb.pack(side="left")
+        cb.bind("<<ComboboxSelected>>", lambda e: self.change_season())
+        self.season_level_var = tk.StringVar(value=str(lg.get("level", 1)))
+        cb = ttk.Combobox(r, textvariable=self.season_level_var, state="readonly", width=3, values=("1", "2", "3"))
+        cb.pack(side="left", padx=4)
+        cb.bind("<<ComboboxSelected>>", lambda e: self.change_season())
+
+        # 랭챌
+        f = self.panels["rc"]
+        r = ttk.Frame(f)
+        r.pack(fill="x", padx=6, pady=3)
+        ttk.Label(r, text="요일별 갱신", width=11).pack(side="left")
+        week = list(self.cfg.get("rc_week") or ["point"] * 7)
+        self.week_vars = []
+        for i, day in enumerate(WEEK):
+            ttk.Label(r, text=day).pack(side="left", padx=(4, 1))
+            v = tk.StringVar(value="스갱" if week[i] == "star" else "포갱")
+            cb = ttk.Combobox(r, textvariable=v, values=("포갱", "스갱"), width=4, state="readonly")
+            cb.pack(side="left")
+            cb.bind("<<ComboboxSelected>>", lambda e: self.change_week())
+            self.week_vars.append(v)
+        r = ttk.Frame(f)
+        r.pack(fill="x", padx=6, pady=3)
+        ttk.Label(r, text="", width=11).pack(side="left")
+        self.today_var = tk.StringVar()
+        ttk.Label(r, textvariable=self.today_var, foreground="#1a6fb0").pack(side="left", padx=4)
+        ttk.Label(r, text="(일요일은 갱신을 못 해도 남은 5경기까지 진행, 자정에 멈춤)",
+                  foreground="#666666").pack(side="left", padx=4)
+        self.update_today_label()
+
+        # 토너먼트
+        f = self.panels["tournament"]
+        r = ttk.Frame(f)
+        r.pack(fill="x", padx=6, pady=3)
+        ttk.Label(r, text="빠른 진행으로 16강 → 결승을 한 바퀴로 반복해요").pack(side="left")
+        warn = tk.Label(r, text=" ! ", fg="white", bg="#e08a00", font=("", 9, "bold"), cursor="hand2")
+        warn.pack(side="left", padx=6)
+        add_tooltip(warn, TN_WARNING)
+        warn.bind("<Button-1>", lambda e: messagebox.showwarning("토너먼트 매크로 주의", TN_WARNING))
+
+        # 홈런레이스 / 스페셜매치 설명
+        ttk.Label(self.panels["homerun"], text="출전선수가 비면 맨 왼쪽 위 선수로 등록, 레이스 중엔 가운데를 대충 눌러요."
+                  ).pack(anchor="w", padx=6, pady=3)
+        ttk.Label(self.panels["special"], text="맨 위 요일 경기 → LV.1 → 랜덤픽 (볼 슬라이더 맨 왼쪽, 직접 플레이 끔)"
+                  ).pack(anchor="w", padx=6, pady=3)
+
+        # 모드마다 최대 횟수 칸
+        for key, _name in MACRO_MODES:
+            r = ttk.Frame(self.panels[key])
+            r.pack(fill="x", padx=6, pady=(3, 6))
+            ttk.Label(r, text=MAX_LABEL[key], width=11).pack(side="left")
+            sb = ttk.Spinbox(r, from_=0, to=999, width=6, textvariable=self.max_vars[key],
+                             command=self.save_max)
+            sb.pack(side="left")
+            sb.bind("<FocusOut>", lambda e: self.save_max())
+            ttk.Label(r, text="(0 = 무제한)", foreground="#666666").pack(side="left", padx=6)
+
+    def show_macro(self, key, quiet=False):
+        for k, f in self.panels.items():
+            if k == key:
+                f.pack(fill="x")
+            else:
+                f.pack_forget()
+        self.hint_var.set(MACRO_HINT[key])
+        self.fit_tab()
+        if not quiet:
+            self.change_mode()
+
+    def fit_tab(self):
+        """탭 높이를 지금 보이는 내용만큼으로 (빈 공간 없이)"""
+        if not hasattr(self, "nb"):
+            return
+        try:
+            frame = self.nb.nametowidget(self.nb.select())
+            self.root.update_idletasks()
+            self.nb.configure(height=frame.winfo_reqheight())
+        except tk.TclError:
+            pass
+
+    def current_mode(self):
+        key = self.macro_var.get()
+        if key == "league":
+            return self.league_style_var.get()
+        if key == "rc":
+            return "rc_custom"
+        return key
+
+    def save_max(self):
+        maxes = {}
+        for key, v in self.max_vars.items():
+            try:
+                maxes[key] = max(0, int(v.get()))
+            except ValueError:
+                maxes[key] = 0
+                v.set("0")
+        self.cfg["max_by"] = maxes
+        save_config(self.cfg)
+
+    # ---------- 숙제 탭 ----------
+    def build_hw_tab(self, parent):
+        ttk.Label(parent, foreground="#666666", justify="left", text=(
+            "체크한 것만 리그 → 랭챌 → 홈런레이스 → 스페셜매치 순서로 해요.\n"
+            "하나 끝나면 로비 아래 [뒤로가기]로 홈에 나왔다가 다음 모드로 들어가요. "
+            "홈 화면이나 아무 로비에서 [▶ 숙제 시작]을 누르세요.")).pack(anchor="w", padx=12, pady=(10, 4))
+        hwf = ttk.LabelFrame(parent, text="할 것")
+        hwf.pack(fill="x", padx=8, pady=4)
+        hw = self.cfg.get("hw") or {}
+        self.hw_vars = {}
+        for key, label, has_n in (("league", "리그", True), ("rc", "랭챌 (요일표대로, 갱신 다 쓰면 끝)", False),
+                                  ("hr", "홈런레이스", True), ("sp", "스페셜매치", True)):
+            d = hw.get(key) or {}
+            r = ttk.Frame(hwf)
+            r.pack(fill="x", padx=6, pady=3)
+            on = tk.BooleanVar(value=d.get("on", True))
+            ttk.Checkbutton(r, text=label, variable=on, command=self.change_hw, width=36 if not has_n else 12
+                            ).pack(side="left")
+            n = tk.StringVar(value=str(d.get("n", 1)))
+            if has_n:
+                sb = ttk.Spinbox(r, from_=1, to=200, width=5, textvariable=n, command=self.change_hw)
+                sb.pack(side="left")
+                sb.bind("<FocusOut>", lambda e: self.change_hw())
+                ttk.Label(r, text="경기").pack(side="left", padx=(2, 10))
+            if key == "league":
+                ttk.Label(r, text="방식:").pack(side="left")
+                style = d.get("style", "full")
+                self.hw_style_var = tk.StringVar(value="하이라이트" if style == "highlight" else "풀플레이")
+                cb = ttk.Combobox(r, textvariable=self.hw_style_var, values=("풀플레이", "하이라이트"),
+                                  width=8, state="readonly")
+                cb.pack(side="left", padx=4)
+                cb.bind("<<ComboboxSelected>>", lambda e: self.change_hw())
+            self.hw_vars[key] = (on, n)
+        ttk.Label(parent, foreground="#666666", text=(
+            "랭챌은 갱신을 다 쓰거나 자정이 되면 정상으로 끝난 걸로 보고 다음으로 넘어가요. "
+            "다른 이유로 멈추면 숙제 전체가 멈춰요."), wraplength=600, justify="left").pack(anchor="w", padx=12, pady=(4, 10))
+
+    def on_tab_changed(self):
+        try:
+            idx = self.nb.index(self.nb.select())
+        except tk.TclError:
+            return
+        if idx == 1:
+            self.btn_start.configure(text="▶ 숙제 시작")
+        else:
+            self.btn_start.configure(text="▶ 시작")
+        self.fit_tab()
+
+    # ---------- 바탕화면 바로가기 ----------
+    def make_shortcut(self):
+        """처음 한 번: 야구공 아이콘이 달린 '컴프야 매크로' 바로가기를 바탕화면에 만듦 (검은 창 없이 켜짐)"""
+        if os.name != "nt" or self.cfg.get("shortcut_done"):
+            return
+        pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+        if not os.path.exists(pyw):
+            return
+        launcher = os.path.join(APP_DIR, "launcher.py")
+        ps = ("$d=[Environment]::GetFolderPath('Desktop');"
+              "$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d '컴프야 매크로.lnk'));"
+              f"$s.TargetPath='{pyw}';$s.Arguments='\"{launcher}\"';$s.WorkingDirectory='{ROOT_DIR}';"
+              f"$s.IconLocation='{os.path.join(APP_DIR, 'icon.ico')},0';$s.Description='컴프야 매크로';$s.Save()")
+
+        def work():
+            import base64
+            import subprocess
+            try:
+                enc = base64.b64encode(ps.encode("utf-16-le")).decode()
+                r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", enc],
+                                   capture_output=True, timeout=30, creationflags=0x08000000)
+                ok = r.returncode == 0
+            except Exception:
+                ok = False
+            self.q.put(("log", "바탕화면에 '컴프야 매크로' 바로가기를 만들었어요. 다음부터는 그걸로 켜면 검은 창 없이 켜져요."
+                        if ok else "바탕화면 바로가기를 만들지 못했어요. (bat 파일로 켜도 괜찮아요)"))
+            if ok:
+                self.q.put(("shortcut_done", None))
+        threading.Thread(target=work, daemon=True).start()
 
     # ---------- 신고·건의 ----------
     def open_report(self):
@@ -402,7 +584,7 @@ class App:
             log_text = screen = None
             if kind == "bug":
                 w_h = f"{self.adb.size[0]}x{self.adb.size[1]}" if self.adb and self.adb.size else "연결 안 됨"
-                mode = "하이라이트" if self.cfg.get("mode") == "highlight" else "풀플레이"
+                mode = self.mode_name()
                 info = [f"v{VERSION} · {mode} · {w_h} · 현재 화면: {self.screen_var.get()} · "
                         f"완료 {self.games_var.get()}경기"]
                 if opts["log"]:
@@ -465,7 +647,7 @@ class App:
         # 항목이 많아서 스크롤되는 표로 만듦
         box = ttk.Frame(parent)
         box.pack(fill="both", expand=True, padx=8, pady=4)
-        canvas = tk.Canvas(box, height=380, highlightthickness=0)
+        canvas = tk.Canvas(box, height=300, highlightthickness=0)
         sb = ttk.Scrollbar(box, orient="vertical", command=canvas.yview)
         table = ttk.Frame(canvas)
         table.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
@@ -576,16 +758,10 @@ class App:
                 "special": "스페셜매치"}.get(mode, mode)
 
     def change_mode(self):
-        self.cfg["mode"] = self.mode_var.get()
+        self.cfg["mode"] = self.current_mode()
         save_config(self.cfg)
         self.update_today_label()
-        m = self.cfg["mode"]
-        where = ("랭킹챌린지 로비에서 [▶ 시작]을 누르세요" if m.startswith("rc_") else
-                 "홈런레이스 로비에서 [▶ 시작]을 누르세요" if m == "homerun" else
-                 "스페셜매치 요일 경기 목록에서 [▶ 시작]을 누르세요" if m == "special" else
-                 "토너먼트 메인(PLAY BALL 화면)에서 [▶ 시작]을 누르세요" if m == "tournament" else
-                 "리그 메인/플레이 방식 선택 화면이나 경기 중에 [▶ 시작]을 누르세요")
-        self.log(f"선택: {self.mode_name()} ({where})")
+        self.log(f"선택: {self.mode_name()} ({MACRO_HINT[self.macro_var.get()]})")
 
     def change_hw(self):
         hw = {}
@@ -674,8 +850,12 @@ class App:
                 kind, data = self.q.get_nowait()
                 if kind == "log":
                     self.log(data)
+                elif kind == "shortcut_done":
+                    self.cfg["shortcut_done"] = True
+                    save_config(self.cfg)
                 elif kind == "status":
-                    screen, games, sims = data
+                    screen, games, sims = data[:3]
+                    self.hwline_var.set(data[3] if len(data) > 3 else "")
                     self.screen_var.set(screen)
                     self.games_var.set(str(games))
                     self.sim_var.set(str(sims))
@@ -738,11 +918,11 @@ class App:
             return
         if not self.ensure_adb():
             return
-        try:
-            self.cfg["max_games"] = max(0, int(self.max_var.get()))
-        except ValueError:
-            self.cfg["max_games"] = 0
-        self.cfg["mode"] = self.mode_var.get()
+        if special_mode is None and self.nb.index(self.nb.select()) == 1:
+            special_mode = "homework"             # 숙제 탭에서 누르면 숙제
+        self.save_max()
+        self.cfg["mode"] = self.current_mode()
+        self.cfg["max_games"] = self.cfg["max_by"].get(self.macro_var.get(), 0)
         if special_mode == "homework":
             self.change_hw()
             if not any(d.get("on") for d in self.cfg["hw"].values()):
@@ -765,8 +945,8 @@ class App:
         self.started_at = time.time()
         self.bot.start()
         self.btn_start.configure(state="disabled")
-        self.btn_hw.configure(state="disabled")
         self.btn_stop.configure(state="normal")
+        self.hwline_var.set("")
         self.btn_connect.configure(state="disabled")
 
     def stop(self):
@@ -778,7 +958,6 @@ class App:
         self.log(f"멈춤: {reason}")
         self.started_at = None
         self.btn_start.configure(state="normal")
-        self.btn_hw.configure(state="normal")
         self.btn_stop.configure(state="disabled")
         self.btn_connect.configure(state="normal")
         if "정지 버튼" not in reason:
@@ -787,7 +966,7 @@ class App:
                 winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
             except Exception:
                 pass
-            messagebox.showinfo("리그 풀플레이 멈춤", reason)
+            messagebox.showinfo("컴프야 매크로 멈춤", reason)
 
     def grab(self):
         if self.bot and self.bot.is_alive() and self.bot.last_frame is not None:

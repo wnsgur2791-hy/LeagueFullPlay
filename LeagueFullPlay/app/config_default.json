@@ -55,5 +55,12 @@
       "on": true,
       "n": 3
     }
+  },
+  "max_by": {
+    "league": 0,
+    "rc": 0,
+    "tournament": 0,
+    "homerun": 0,
+    "special": 0
   }
 }
