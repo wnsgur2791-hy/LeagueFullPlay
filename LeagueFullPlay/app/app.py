@@ -105,6 +105,22 @@ TEMPLATE_NAMES = {
     "hd_challenger": "리그 이름: 챌린저",
     "hd_worldclass": "리그 이름: 월드 클래스",
     "hd_champions": "리그 이름: 챔피언스",
+    "nav_home": "홈 화면 '플레이 볼'",
+    "nav_mode": "모드 선택 화면 '리그 모드'",
+    "nav_back": "로비 아래 '뒤로가기'",
+    "hr_play": "홈런레이스 PLAY HOMERUN RACE",
+    "hr_plus": "홈런레이스 출전선수 빈 칸(+)",
+    "hr_reg": "홈런레이스 선수 등록",
+    "hr_reg_sel": "선수 등록: 선수 고른 뒤 '파워'",
+    "hr_score": "홈런레이스 진행 중 '최고 스코어'",
+    "hr_detail": "홈런레이스 '세부 기록'",
+    "hr_result": "홈런레이스 결과",
+    "hr_retry": "홈런레이스 '재도전'",
+    "hr_ok": "홈런레이스 '확인'",
+    "sp_tabs": "스페셜매치 '요일 경기' 탭",
+    "sp_start": "스페셜매치 START",
+    "sp_random": "스페셜매치 '랜덤픽 플레이'",
+    "sp_rewards": "스페셜매치 REWARDS",
     "rc_lobby": "랭챌 로비",
     "rc_cont_popup": "랭챌 연속 경기 창",
     "rc_refresh_popup": "랭챌 즉시 갱신 창",
@@ -219,6 +235,13 @@ class App:
         warn.pack(side="left")
         add_tooltip(warn, TN_WARNING)
         warn.bind("<Button-1>", lambda e: messagebox.showwarning("토너먼트 매크로 주의", TN_WARNING))
+        r2c = ttk.Frame(modef)
+        r2c.pack(fill="x", padx=6, pady=2)
+        ttk.Label(r2c, text="기타 모드", width=10).pack(side="left")
+        ttk.Radiobutton(r2c, text="홈런레이스", value="homerun", variable=self.mode_var,
+                        command=self.change_mode).pack(side="left", padx=6)
+        ttk.Radiobutton(r2c, text="스페셜매치 (요일 경기 LV.1 랜덤픽)", value="special", variable=self.mode_var,
+                        command=self.change_mode).pack(side="left", padx=6)
         r3 = ttk.Frame(modef)
         r3.pack(fill="x", padx=6, pady=(2, 6))
         ttk.Label(r3, text="요일별 갱신", width=10).pack(side="left")
@@ -235,9 +258,40 @@ class App:
         ttk.Label(r3, textvariable=self.today_var, foreground="#1a6fb0").pack(side="left", padx=8)
         self.update_today_label()
 
+        hwf = ttk.LabelFrame(main, text="숙제 (체크한 것만 순서대로, 하나 끝나면 홈으로 나왔다가 다음 것)")
+        hwf.pack(fill="x", **pad)
+        hw = self.cfg.get("hw") or {}
+        self.hw_vars = {}
+        hr1 = ttk.Frame(hwf)
+        hr1.pack(fill="x", padx=6, pady=(4, 2))
+        for key, label, has_n in (("league", "리그", True), ("rc", "랭챌(요일표대로)", False),
+                                  ("hr", "홈런레이스", True), ("sp", "스페셜매치", True)):
+            d = hw.get(key) or {}
+            on = tk.BooleanVar(value=d.get("on", True))
+            ttk.Checkbutton(hr1, text=label, variable=on, command=self.change_hw).pack(side="left", padx=(6, 2))
+            n = tk.StringVar(value=str(d.get("n", 0)))
+            if has_n:
+                sb = ttk.Spinbox(hr1, from_=1, to=200, width=4, textvariable=n, command=self.change_hw)
+                sb.pack(side="left")
+                sb.bind("<FocusOut>", lambda e: self.change_hw())
+                ttk.Label(hr1, text="경기").pack(side="left", padx=(1, 4))
+            self.hw_vars[key] = (on, n)
+        hr2 = ttk.Frame(hwf)
+        hr2.pack(fill="x", padx=6, pady=(2, 6))
+        ttk.Label(hr2, text="숙제의 리그 방식:").pack(side="left", padx=(6, 2))
+        style = (hw.get("league") or {}).get("style", "full")
+        self.hw_style_var = tk.StringVar(value="하이라이트" if style == "highlight" else "풀플레이")
+        cb = ttk.Combobox(hr2, textvariable=self.hw_style_var, values=("풀플레이", "하이라이트"),
+                          width=8, state="readonly")
+        cb.pack(side="left")
+        cb.bind("<<ComboboxSelected>>", lambda e: self.change_hw())
+        self.btn_hw = ttk.Button(hr2, text="📋 숙제 시작", command=lambda: self.start("homework"))
+        self.btn_hw.pack(side="left", padx=12)
+        ttk.Label(hr2, text="홈 화면이나 아무 로비에서 누르세요", foreground="#666").pack(side="left")
+
         opt = ttk.Frame(main)
         opt.pack(fill="x", **pad)
-        ttk.Label(opt, text="최대 횟수 (리그 경기 / 랭챌 연속 경기 / 토너먼트 바퀴, 0 = 무제한):").pack(side="left")
+        ttk.Label(opt, text="최대 횟수 (리그·홈런·스페셜 경기 / 랭챌 연속 경기 / 토너먼트 바퀴, 0 = 무제한):").pack(side="left")
         self.max_var = tk.StringVar(value=str(self.cfg.get("max_games", 0)))
         ttk.Spinbox(opt, from_=0, to=144, width=6, textvariable=self.max_var).pack(side="left", padx=6)
         self.auto_upd_var = tk.BooleanVar(value=self.cfg.get("auto_update", True))
@@ -509,8 +563,17 @@ class App:
         if mode == "rc_custom":
             k = rc_kind_for(self.cfg, datetime.now().date())
             return f"랭챌 요일별 갱신 (오늘은 {'스갱' if k == 'star' else '포갱'})"
+        if mode == "homework":
+            hw = self.cfg.get("hw") or {}
+            parts = []
+            for key, name in (("league", "리그"), ("rc", "랭챌"), ("hr", "홈런레이스"), ("sp", "스페셜매치")):
+                d = hw.get(key) or {}
+                if d.get("on"):
+                    parts.append(name if key == "rc" else f"{name} {d.get('n', 0)}경기")
+            return "숙제: " + (" → ".join(parts) or "(체크한 것 없음)")
         return {"full": "리그 풀플레이", "highlight": "리그 하이라이트", "tournament": "토너먼트 이벤트",
-                "rc_point": "랭챌 포갱", "rc_star": "랭챌 스갱"}.get(mode, mode)
+                "rc_point": "랭챌 포갱", "rc_star": "랭챌 스갱", "homerun": "홈런레이스",
+                "special": "스페셜매치"}.get(mode, mode)
 
     def change_mode(self):
         self.cfg["mode"] = self.mode_var.get()
@@ -518,9 +581,25 @@ class App:
         self.update_today_label()
         m = self.cfg["mode"]
         where = ("랭킹챌린지 로비에서 [▶ 시작]을 누르세요" if m.startswith("rc_") else
+                 "홈런레이스 로비에서 [▶ 시작]을 누르세요" if m == "homerun" else
+                 "스페셜매치 요일 경기 목록에서 [▶ 시작]을 누르세요" if m == "special" else
                  "토너먼트 메인(PLAY BALL 화면)에서 [▶ 시작]을 누르세요" if m == "tournament" else
                  "리그 메인/플레이 방식 선택 화면이나 경기 중에 [▶ 시작]을 누르세요")
         self.log(f"선택: {self.mode_name()} ({where})")
+
+    def change_hw(self):
+        hw = {}
+        for key, (on, n) in self.hw_vars.items():
+            d = {"on": bool(on.get())}
+            if key != "rc":
+                try:
+                    d["n"] = max(1, int(n.get()))
+                except ValueError:
+                    d["n"] = 1
+            hw[key] = d
+        hw["league"]["style"] = "highlight" if self.hw_style_var.get() == "하이라이트" else "full"
+        self.cfg["hw"] = hw
+        save_config(self.cfg)
 
     def change_season(self):
         rev = {v: k for k, v in TIER_NAMES.items()}
@@ -654,7 +733,7 @@ class App:
         elif abs(h / w - 16 / 9) > 0.03:
             self.log("⚠ 화면 비율이 9:16이 아닙니다. LDPlayer 해상도를 900x1600 같은 9:16으로 맞추면 정확해요.")
 
-    def start(self):
+    def start(self, special_mode=None):
         if self.bot and self.bot.is_alive():
             return
         if not self.ensure_adb():
@@ -664,19 +743,29 @@ class App:
         except ValueError:
             self.cfg["max_games"] = 0
         self.cfg["mode"] = self.mode_var.get()
+        if special_mode == "homework":
+            self.change_hw()
+            if not any(d.get("on") for d in self.cfg["hw"].values()):
+                messagebox.showinfo("숙제", "숙제 칸에서 할 것을 하나 이상 체크해 주세요.")
+                return
         save_config(self.cfg)
-        rc = self.cfg["mode"].startswith("rc_")
-        tn = self.cfg["mode"] == "tournament"
-        self.games_label.set("끝낸 연속 경기" if rc else "끝낸 경기" if tn else "완료한 경기")
-        self.sim_label.set("갱신 횟수" if rc else "완료한 바퀴" if tn else "시뮬레이션 전환")
-        self.log("시작: " + self.mode_name())
-        self.bot = Bot(self.adb, self.vision, self.cfg,
+        run_cfg = dict(self.cfg, mode=special_mode) if special_mode else self.cfg
+        m = run_cfg["mode"]
+        rc = m.startswith("rc_")
+        tn = m == "tournament"
+        self.games_label.set("끝낸 연속 경기" if rc else "끝낸 경기" if tn else
+                             "완료한 경기 (지금 숙제)" if m == "homework" else "완료한 경기")
+        self.sim_label.set("갱신 횟수" if rc else "완료한 바퀴" if tn else
+                           "갱신 횟수 (랭챌)" if m == "homework" else "시뮬레이션 전환")
+        self.log("시작: " + self.mode_name(m))
+        self.bot = Bot(self.adb, self.vision, run_cfg,
                        on_log=lambda m: self.q.put(("log", m)),
                        on_status=lambda *a: self.q.put(("status", a)),
                        on_stop=lambda r: self.q.put(("stop", r)))
         self.started_at = time.time()
         self.bot.start()
         self.btn_start.configure(state="disabled")
+        self.btn_hw.configure(state="disabled")
         self.btn_stop.configure(state="normal")
         self.btn_connect.configure(state="disabled")
 
@@ -689,6 +778,7 @@ class App:
         self.log(f"멈춤: {reason}")
         self.started_at = None
         self.btn_start.configure(state="normal")
+        self.btn_hw.configure(state="normal")
         self.btn_stop.configure(state="disabled")
         self.btn_connect.configure(state="normal")
         if "정지 버튼" not in reason:

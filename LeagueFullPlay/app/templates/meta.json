@@ -905,5 +905,302 @@
    "worldclass",
    "champions"
   ]
+ },
+ "nav_home": {
+  "box": [
+   354,
+   1161,
+   549,
+   1216
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "nav_mode": {
+  "box": [
+   69,
+   126,
+   274,
+   181
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "nav_back": {
+  "box": [
+   319,
+   1321,
+   444,
+   1351
+  ],
+  "margin": 40,
+  "threshold": 0.75,
+  "search": [
+   0,
+   1270,
+   768,
+   1366
+  ]
+ },
+ "hr_play": {
+  "box": [
+   254,
+   1106,
+   514,
+   1151
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "hr_plus": {
+  "box": [
+   509,
+   721,
+   579,
+   791
+  ],
+  "margin": 40,
+  "threshold": 0.8
+ },
+ "hr_reg": {
+  "box": [
+   329,
+   106,
+   439,
+   146
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "hr_reg_sel": {
+  "box": [
+   399,
+   201,
+   474,
+   241
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "hr_score": {
+  "box": [
+   9,
+   11,
+   134,
+   56
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "hr_detail": {
+  "box": [
+   114,
+   1246,
+   259,
+   1291
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "hr_result": {
+  "box": [
+   509,
+   641,
+   569,
+   676
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "hr_retry": {
+  "box": [
+   344,
+   1251,
+   424,
+   1286
+  ],
+  "margin": 40,
+  "threshold": 0.75,
+  "search": [
+   0,
+   1200,
+   768,
+   1340
+  ]
+ },
+ "hr_ok": {
+  "box": [
+   544,
+   1251,
+   604,
+   1286
+  ],
+  "margin": 40,
+  "threshold": 0.75,
+  "search": [
+   0,
+   1200,
+   768,
+   1340
+  ]
+ },
+ "sp_tabs": {
+  "box": [
+   70,
+   146,
+   184,
+   192
+  ],
+  "margin": 40,
+  "threshold": 0.8
+ },
+ "sp_start": {
+  "box": [
+   329,
+   1171,
+   439,
+   1226
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "sp_random": {
+  "box": [
+   454,
+   566,
+   629,
+   606
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "sp_rewards": {
+  "box": [
+   279,
+   701,
+   489,
+   746
+  ],
+  "margin": 40,
+  "threshold": 0.75
+ },
+ "_hw": {
+  "points": {
+   "home_playball": [
+    514,
+    1201
+   ],
+   "card_league": [
+    384,
+    246
+   ],
+   "card_rc": [
+    217,
+    586
+   ],
+   "card_hr": [
+    384,
+    846
+   ],
+   "card_sp": [
+    217,
+    1166
+   ],
+   "mode_x": [
+    384,
+    1309
+   ],
+   "back": [
+    384,
+    1334
+   ],
+   "hr_play": [
+    384,
+    1127
+   ],
+   "hr_plus": [
+    544,
+    756
+   ],
+   "hr_player": [
+    139,
+    856
+   ],
+   "hr_reg_ok": [
+    384,
+    1252
+   ],
+   "hr_list_ok": [
+    573,
+    1268
+   ],
+   "hr_center": [
+    384,
+    700
+   ],
+   "sp_top": [
+    384,
+    346
+   ],
+   "sp_left": [
+    46,
+    613
+   ],
+   "sp_start": [
+    384,
+    1197
+   ],
+   "sp_random": [
+    542,
+    456
+   ],
+   "sp_direct": [
+    646,
+    1077
+   ],
+   "sp_start2": [
+    384,
+    1176
+   ],
+   "sp_again": [
+    222,
+    1272
+   ],
+   "sp_ok": [
+    545,
+    1272
+   ]
+  },
+  "badge_box": [
+   349,
+   774,
+   419,
+   802
+  ],
+  "cyan_left": [
+   60,
+   250,
+   390,
+   660
+  ],
+  "cyan_right": [
+   380,
+   250,
+   710,
+   660
+  ],
+  "slider_box": [
+   90,
+   950,
+   690,
+   980
+  ],
+  "slider_y": 964,
+  "toggle_box": [
+   619,
+   1064,
+   674,
+   1090
+  ]
  }
 }

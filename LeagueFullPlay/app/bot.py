@@ -31,6 +31,7 @@ class Brain:
         self.ls_taps = 0           # 참가 리그 선택: 칸을 누른 횟수
         self.ls_swipes = 0         # 참가 리그 선택: 드래그 횟수
         self.rw_taps = 0           # 보상 선택: 카드를 누른 횟수
+        self.finished = False      # 정상적으로 끝나서 멈춘 것 (숙제에서 다음으로 넘어감)
         self.reset_game()
 
     def reset_game(self):
@@ -125,6 +126,7 @@ class Brain:
                 limit = int(cfg.get("max_games", 0) or 0)
                 if limit and self.games_done >= limit:
                     stop = f"설정한 {limit}경기를 모두 진행했습니다."
+                    self.finished = True
                 else:
                     taps.append(self._pt(info, "round_again", (220, 1256)))
                     logs.append("한 번 더 하기")
@@ -223,6 +225,8 @@ class Brain:
         cfg = self.cfg
         auto = cfg.get("season_auto", True)
         off_stop = "시즌이 끝나서 멈췄어요. ('다음 시즌까지 자동 진행'이 꺼져 있어요)"
+        if not auto:
+            self.finished = True
 
         if has("al_skip"):
             if self._ready("al_skip", now, 2.5):
@@ -288,6 +292,7 @@ class Brain:
                 self.reset_game()
                 limit = int(cfg.get("max_games", 0) or 0)
                 if limit and self.games_done >= limit:
+                    self.finished = True
                     return "라운드 결과(확인)", f"설정한 {limit}경기를 모두 진행했습니다."
                 taps.append(self._pt(info, "rd_ok", self._sp("rd_ok")))
             return "라운드 결과(확인)", None
@@ -387,6 +392,8 @@ class RcBrain:
         self.popup_seen = None     # (처음 본 시각, 판단) - 즉시 갱신 창
         self.lobby_seen = None     # (처음 본 시각, (갱신 종류, 5줄 상태)) - 로비
         self.go_grey_since = None  # 연속 경기 창의 [경기 진행]이 회색으로 보이기 시작한 시각
+        self.finished = False      # 정상적으로 끝나서 멈춘 것 (숙제에서 다음으로 넘어감)
+        self.sunday = self.today.weekday() == 6   # 일요일: 갱신을 못 해도 남은 5경기까지 진행
 
     _ready = Brain._ready
 
@@ -425,6 +432,7 @@ class RcBrain:
             elif midnight or (pk == "star" and self.kind != "star"):
                 if self._ready("rc_close", now, 3.0):
                     taps.append(self._p("refresh_close"))
+                    self.finished = True
                     stop = ("자정이 되어 갱신하지 않고 멈췄어요." if midnight else
                             "즉시 갱신 창에 스타가 표시돼서 누르지 않고 멈췄어요. (포갱 모드)")
             elif self._ready("rc_pay", now, 4.0):
@@ -484,13 +492,14 @@ class RcBrain:
             elif limit and self.games_done >= limit:
                 stop = f"설정한 연속 경기 {limit}번을 모두 진행했어요."
             elif not all_played:
-                if none_played and blocked:
+                if none_played and blocked and not self.sunday:
                     stop = ("오늘 갱신을 모두 써서(금일 갱신 완료) 지금 5경기는 남겨 두고 멈췄어요."
                             if kind == "done" else
                             "다음 갱신이 스타라서 지금 5경기는 남겨 두고 멈췄어요. (포갱 모드)")
                 elif self._ready("rc_cont", now, 5.0):
                     taps.append(self._p("cont_btn"))
-                    logs.append(f"남은 경기 {rows.count(False)}개 → 연속 경기")
+                    extra = " (일요일이라 갱신 못 해도 진행)" if none_played and blocked else ""
+                    logs.append(f"남은 경기 {rows.count(False)}개 → 연속 경기{extra}")
             else:
                 if kind == "done":
                     stop = "오늘 갱신을 모두 썼어요 (금일 갱신 완료)."
@@ -521,6 +530,8 @@ class RcBrain:
                 self.series_since = now
                 screen = "연속 경기 진행 중"
                 logs.append("로비가 아닌 화면 → 진행 중인 연속 경기로 보고 기다려요")
+        if stop and screen == "랭챌 로비":
+            self.finished = True                 # 로비에서 멈춘 건 모두 정상 종료 (갱신 소진·자정·횟수)
         # 랭챌은 연속 경기 중 [연속 경기 종료]가 눌리면 안 돼서 빈 곳 탭을 하지 않음
         return screen, taps, logs, None, stop
 
@@ -644,6 +655,371 @@ def rc_kind_for(cfg, day):
     return "point"
 
 
+HW_POINTS = {}
+
+
+def _hp(name):
+    return tuple(HW_POINTS[name])
+
+
+class HrBrain:
+    """홈런레이스: 로비 → (출전선수 없으면 등록) → PLAY HOMERUN RACE → 레이스(가운데 대충 탭)
+    → (홈런 목록 확인) → 결과: 횟수가 남으면 재도전, 다 하면 확인 → 로비에서 끝"""
+    groups = ("hr_", "nav_back")
+
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.games_done = 0
+        self.sim_switches = 0
+        self.last_action = {}
+        self.finished = False
+        self.closing = False       # 횟수를 다 채워 [확인]을 누름 → 로비가 보이면 끝
+        self.racing_since = None   # PLAY/재도전을 누른 시각
+        self.result_counted = False
+        self.reg_taps = 0
+
+    _ready = Brain._ready
+
+    def want(self, name):
+        return name.startswith(self.groups)
+
+    def step(self, info, now):
+        taps, logs, stop, neutral = [], [], None, None
+        limit = int(self.cfg.get("max_games", 0) or 0)
+
+        def has(n):
+            return info.get(n, (False,))[0]
+
+        def pt(n, fb):
+            ok, _s, p = info.get(n, (False, 0, None))
+            return p if ok and p else _hp(fb)
+
+        if not has("hr_result"):
+            self.result_counted = False
+        if has("hr_result") and (has("hr_ok") or has("hr_retry")):
+            screen = "홈런레이스 결과"
+            self.racing_since = None
+            if not self.result_counted:
+                self.result_counted = True
+                self.games_done += 1
+                logs.append(f"홈런레이스 {self.games_done}경기 끝")
+            if limit and self.games_done >= limit:
+                self.closing = True
+                if self._ready("hr_ok", now, 3.0):
+                    taps.append(pt("hr_ok", "hr_list_ok"))
+                    logs.append("정한 횟수를 다 해서 확인 → 로비로")
+            elif self._ready("hr_retry", now, 3.0) and has("hr_retry"):
+                taps.append(pt("hr_retry", "hr_list_ok"))
+                logs.append("재도전")
+                self.racing_since = now
+                self.result_counted = True
+        elif has("hr_detail"):
+            screen = "홈런 기록"
+            if self._ready("hr_detail", now, 3.0):
+                taps.append(_hp("hr_list_ok"))
+                logs.append("홈런 기록 → 확인")
+        elif has("hr_reg"):
+            screen = "선수 등록"
+            if has("hr_reg_sel"):
+                if self._ready("hr_reg_ok", now, 3.0):
+                    taps.append(_hp("hr_reg_ok"))
+                    logs.append("선수 등록 → 확인")
+            elif self._ready("hr_player", now, 3.0):
+                self.reg_taps += 1
+                if self.reg_taps > 4:
+                    stop = "선수 등록 화면에서 선수를 골라도 선택되지 않아서 멈췄어요."
+                else:
+                    taps.append(_hp("hr_player"))
+                    logs.append("출전선수: 맨 왼쪽 위 선수 선택")
+        elif has("hr_play"):
+            screen = "홈런레이스 로비"
+            self.racing_since = None
+            if self.closing or (limit and self.games_done >= limit):
+                self.finished = True
+                stop = f"홈런레이스 {self.games_done}경기를 모두 진행했어요."
+            elif has("hr_plus"):
+                if self._ready("hr_plus", now, 3.0):
+                    taps.append(_hp("hr_plus"))
+                    logs.append("출전선수가 비어 있어서 + 누름")
+            elif self._ready("hr_play", now, 4.0):
+                taps.append(pt("hr_play", "hr_play"))
+                logs.append("PLAY HOMERUN RACE")
+                self.racing_since = now
+                self.reg_taps = 0
+        elif has("hr_score"):
+            screen = "홈런레이스 진행 중"
+            if self.racing_since is None:
+                self.racing_since = now
+            neutral = _hp("hr_center")
+        elif self.racing_since is not None and now - self.racing_since < 600:
+            screen = "홈런레이스 진행 중(로딩)"
+            neutral = _hp("hr_center")
+        else:
+            screen = "알 수 없음"
+        return screen, taps, logs, neutral, stop
+
+
+class SpBrain:
+    """스페셜매치(요일 경기): 목록 맨 위 경기 → 난이도 LV.1(◀로 맞춤) → START → 랜덤픽, 슬라이더 왼쪽 끝,
+    직접 플레이 끔 → START → 시뮬레이션 → 결과 [다음] → REWARDS: 남으면 한 번 더 하기, 다 하면 확인"""
+    groups = ("sp_",)
+
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.games_done = 0
+        self.sim_switches = 0
+        self.last_action = {}
+        self.finished = False
+        self.closing = False
+        self.playing_since = None
+        self.reward_counted = False
+        self.arrows = 0
+        self.fix_taps = 0
+        self.lv1_since = None
+
+    _ready = Brain._ready
+
+    def want(self, name):
+        return name.startswith(self.groups) or name in ("result_title", "result_next", "select_title")
+
+    def step(self, info, now):
+        taps, logs, stop, neutral = [], [], None, None
+        limit = int(self.cfg.get("max_games", 0) or 0)
+        sp = info.get("_sp") or {}
+
+        def has(n):
+            return info.get(n, (False,))[0]
+
+        if not has("sp_rewards"):
+            self.reward_counted = False
+        if not sp.get("lv1"):
+            self.lv1_since = None
+        if has("sp_rewards"):
+            screen = "스페셜매치 보상"
+            self.playing_since = None
+            if not self.reward_counted:
+                self.reward_counted = True
+                self.games_done += 1
+                logs.append(f"스페셜매치 {self.games_done}경기 끝")
+            if limit and self.games_done >= limit:
+                self.closing = True
+                if self._ready("sp_ok", now, 3.0):
+                    taps.append(_hp("sp_ok"))
+                    logs.append("정한 횟수를 다 해서 확인")
+            elif self._ready("sp_again", now, 3.0):
+                taps.append(_hp("sp_again"))
+                logs.append("한 번 더 하기")
+                self.playing_since = now
+        elif has("result_title") and has("result_next"):
+            screen = "경기 결과"
+            if self._ready("sp_next", now, 3.0):
+                ok, _s, p = info["result_next"]
+                taps.append(p or (568, 1273))
+        elif has("sp_random") or has("select_title"):
+            screen = "SELECT TYPE (랜덤픽)"
+            if not sp.get("random_sel"):
+                if self._ready("sp_random", now, 2.5):
+                    taps.append(_hp("sp_random"))
+                    logs.append("랜덤픽 플레이 선택")
+            elif sp.get("direct_on"):
+                if self._ready("sp_direct", now, 2.5):
+                    self.fix_taps += 1
+                    taps.append(_hp("sp_direct"))
+                    logs.append("직접 플레이가 켜져 있어서 끔")
+            elif (sp.get("slider_px") or 0) > 300:
+                if self._ready("sp_slider", now, 2.5):
+                    self.fix_taps += 1
+                    x = (sp.get("slider_x") or 640) + 8
+                    y = HW_SLIDER_Y[0]
+                    taps.append(("swipe", x, y, 60, y))
+                    logs.append("볼 소모 슬라이더를 왼쪽 끝으로")
+            elif self._ready("sp_start2", now, 4.0):
+                taps.append(_hp("sp_start2"))
+                logs.append("START (랜덤픽, 볼 최소, 직접 플레이 끔)")
+                self.playing_since = now
+                self.fix_taps = 0
+            if self.fix_taps > 8:
+                stop = "랜덤픽 설정(직접 플레이·슬라이더)이 바뀌지 않아서 멈췄어요."
+        elif has("sp_tabs") and has("sp_start"):
+            screen = "스페셜매치 난이도"
+            self.playing_since = None
+            if self.closing or (limit and self.games_done >= limit):
+                self.finished = True
+                stop = f"스페셜매치 {self.games_done}경기를 모두 진행했어요."
+            elif sp.get("lv1"):
+                if self.lv1_since is None:
+                    self.lv1_since = now           # 카드가 넘어가는 중일 수 있어서 1초 그대로인지 확인
+                elif now - self.lv1_since >= 1.0 and self._ready("sp_start", now, 3.0):
+                    taps.append(_hp("sp_start"))
+                    logs.append("난이도 LV.1 → START")
+                    self.arrows = 0
+            elif self._ready("sp_left", now, 1.5):
+                self.arrows += 1
+                if self.arrows > 12:
+                    stop = "난이도를 LV.1로 맞추지 못해서 멈췄어요."
+                else:
+                    taps.append(_hp("sp_left"))
+        elif has("sp_tabs"):
+            screen = "스페셜매치 목록"
+            if self.closing:
+                self.finished = True
+                stop = f"스페셜매치 {self.games_done}경기를 모두 진행했어요."
+            elif self._ready("sp_top", now, 3.0):
+                taps.append(_hp("sp_top"))
+                logs.append("맨 위 요일 경기 선택")
+        elif self.playing_since is not None and now - self.playing_since < 1200:
+            screen = "스페셜매치 경기 진행 중"
+            neutral = self.cfg["neutral_tap_point"]
+        else:
+            screen = "알 수 없음"
+        return screen, taps, logs, neutral, stop
+
+
+HW_SLIDER_Y = [964]
+HW_ORDER = [("league", "리그"), ("rc", "랭챌"), ("hr", "홈런레이스"), ("sp", "스페셜매치")]
+
+
+class HwBrain:
+    """숙제: 체크한 것만 리그 → 랭챌 → 홈런레이스 → 스페셜매치 순서로. 하나 끝날 때마다 홈으로 나왔다가 다음 것"""
+
+    def __init__(self, cfg):
+        self.cfg = cfg
+        hw = cfg.get("hw") or {}
+        self.tasks = [(k, name) for k, name in HW_ORDER if (hw.get(k) or {}).get("on")]
+        self.idx = 0
+        self.phase = "goto"
+        self.sub = None
+        self.last_action = {}
+        self.finished = False
+        self.done_counts = {}
+
+    _ready = Brain._ready
+
+    @property
+    def games_done(self):
+        return self.sub.games_done if self.sub else 0
+
+    @property
+    def sim_switches(self):
+        return self.sub.sim_switches if self.sub else 0
+
+    def want(self, name):
+        if self.phase == "run" and self.sub is not None:
+            w = getattr(self.sub, "want", None)
+            return w(name) if w else not name.startswith(("hr_", "sp_", "nav_"))
+        return True
+
+    def _make_sub(self, key):
+        hw = self.cfg.get("hw") or {}
+        n = int((hw.get(key) or {}).get("n", 0) or 0)
+        if key == "league":
+            mode = (hw.get("league") or {}).get("style") or "full"
+            return Brain(dict(self.cfg, mode=mode, max_games=n))
+        if key == "rc":
+            return RcBrain(dict(self.cfg, mode="rc_custom", max_games=0))
+        if key == "hr":
+            return HrBrain(dict(self.cfg, max_games=n))
+        return SpBrain(dict(self.cfg, max_games=n))
+
+    @staticmethod
+    def _in_lobby(key, has):
+        if key == "league":
+            return has("main_title") or has("select_title") or (has("lg_tabs") and has("main_playball"))
+        if key == "rc":
+            return has("rc_lobby")
+        if key == "hr":
+            return has("hr_play")
+        return has("sp_tabs")
+
+    def step(self, info, now):
+        taps, logs, stop, neutral = [], [], None, None
+
+        def has(n):
+            return info.get(n, (False,))[0]
+
+        if not self.tasks:
+            return "숙제", [], [], None, "숙제에서 체크한 항목이 없어요."
+        if self.idx >= len(self.tasks):
+            self.finished = True
+            return "홈", [], ["숙제를 모두 끝냈어요!"], None, "숙제를 모두 끝냈어요."
+        key, name = self.tasks[self.idx]
+        tag = f"[숙제 {self.idx + 1}/{len(self.tasks)} {name}] "
+
+        if self.phase == "run":
+            screen, taps, logs, neutral, stop = self.sub.step(info, now)
+            if stop:
+                if getattr(self.sub, "finished", False):
+                    logs.append(f"{tag}끝: {stop} → 홈으로 나가요")
+                    stop = None
+                    neutral = None
+                    self.phase = "leave"
+                    self.last_action.pop("back", None)
+                else:
+                    stop = f"{tag}{stop}"
+            return tag + screen, taps, logs, neutral, stop
+
+        if self.phase == "goto":
+            if self._in_lobby(key, has):
+                self.sub = self._make_sub(key)
+                self.phase = "run"
+                logs.append(f"{tag}시작")
+                screen, t2, l2, neutral, st = self.sub.step(info, now)
+                return tag + screen, t2, logs + l2, neutral, (f"{tag}{st}" if st and not self.sub.finished else None)
+            if has("nav_mode"):
+                if self._ready("card", now, 3.0):
+                    taps.append(_hp("card_" + key))
+                    logs.append(f"{tag}모드 선택 → {name}")
+                return tag + "모드 선택", taps, logs, None, None
+            if has("nav_home"):
+                if self._ready("home", now, 3.0):
+                    taps.append(_hp("home_playball"))
+                    logs.append(f"{tag}홈 → 플레이 볼")
+                return tag + "홈", taps, logs, None, None
+            if has("nav_back"):
+                if self._ready("back", now, 3.0):
+                    taps.append(_hp("back"))
+                    logs.append(f"{tag}다른 화면이라 뒤로가기")
+                return tag + "이동 중", taps, logs, None, None
+            return tag + "알 수 없음", [], [], None, None
+
+        # leave: 홈으로 나가기
+        if has("nav_home"):
+            self.idx += 1
+            self.phase = "goto"
+            self.sub = None
+            if self.idx >= len(self.tasks):
+                self.finished = True
+                return "홈", [], ["숙제를 모두 끝냈어요!"], None, "숙제를 모두 끝냈어요."
+            return tag + "홈", [], [f"다음 숙제: {self.tasks[self.idx][1]}"], None, None
+        if has("nav_mode"):
+            if self._ready("mode_x", now, 3.0):
+                taps.append(_hp("mode_x"))
+            return tag + "모드 선택(닫기)", taps, logs, None, None
+        if has("hr_result") and has("hr_ok"):
+            if self._ready("leave_ok", now, 3.0):
+                taps.append(info["hr_ok"][2] or _hp("hr_list_ok"))
+            return tag + "홈런레이스 결과", taps, logs, None, None
+        if has("hr_detail"):
+            if self._ready("leave_ok", now, 3.0):
+                taps.append(_hp("hr_list_ok"))
+            return tag + "홈런 기록", taps, logs, None, None
+        if has("sp_rewards"):
+            if self._ready("leave_ok", now, 3.0):
+                taps.append(_hp("sp_ok"))
+            return tag + "스페셜매치 보상", taps, logs, None, None
+        if has("round_again") or (has("rd_header") and has("rd_ok")):
+            if self._ready("leave_ok", now, 3.0):
+                taps.append(info["rd_ok"][2] or (547, 1256))
+                logs.append(f"{tag}라운드 결과 → 확인")
+            return tag + "라운드 결과", taps, logs, None, None
+        if has("nav_back"):
+            if self._ready("back", now, 3.0):
+                taps.append(_hp("back"))
+                logs.append(f"{tag}뒤로가기")
+            return tag + "홈으로 나가는 중", taps, logs, None, None
+        return tag + "알 수 없음", [], [], None, None
+
+
 def make_brain(cfg, vision=None):
     if vision is not None and vision.rc:
         RC_POINTS.update(vision.rc.get("points", {}))
@@ -652,6 +1028,16 @@ def make_brain(cfg, vision=None):
     if vision is not None and vision.season:
         SEASON_POINTS.update(vision.season.get("points", {}))
         SEASON_ROWS[:] = vision.season.get("rows", SEASON_ROWS)
+    if vision is not None and vision.hw:
+        HW_POINTS.update(vision.hw.get("points", {}))
+        HW_SLIDER_Y[0] = vision.hw.get("slider_y", HW_SLIDER_Y[0])
+    mode = cfg.get("mode")
+    if mode == "homework":
+        return HwBrain(cfg)
+    if mode == "homerun":
+        return HrBrain(cfg)
+    if mode == "special":
+        return SpBrain(cfg)
     if cfg.get("mode") == "tournament":
         return TnBrain(cfg)
     if str(cfg.get("mode", "")).startswith("rc_"):
@@ -699,7 +1085,7 @@ class Bot(threading.Thread):
                 self.last_frame = frame
                 try:
                     norm, sx, sy = Vision.normalize(frame)
-                    info = self.vision.analyze(norm)
+                    info = self.vision.analyze(norm, getattr(self.brain, "want", None))
                     now = time.time()
                     screen, taps, logs, neutral, stop = self.brain.step(info, now)
                     errors = 0
@@ -720,7 +1106,7 @@ class Bot(threading.Thread):
                     last_screen = screen
                 self.on_status(screen, self.brain.games_done, self.brain.sim_switches)
 
-                if screen != "알 수 없음":
+                if not screen.endswith("알 수 없음"):
                     last_known = now
                 elif now - last_known > cfg["stuck_timeout_sec"]:
                     path = save_capture(frame, "멈춤")

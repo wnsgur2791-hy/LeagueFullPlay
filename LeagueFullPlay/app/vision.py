@@ -26,7 +26,14 @@ def imread_any(path):
 
 
 SEASON_PREFIX = ("rd_", "ss_", "lg_", "al_", "rw_", "ls_", "ns_", "pw_", "hd_")
-SEASON_QUIET_OK = {"result_next", "main_playball", "alert_ok", "select_start", "mvp_next"}
+SEASON_QUIET_OK = {"result_next", "main_playball", "alert_ok", "select_start", "mvp_next", "nav_back"}
+
+
+EXTRA_PREFIX = ("hr_", "sp_", "nav_")     # 홈런레이스·스페셜매치·홈 이동: 그 모드일 때만 찾음
+
+
+def default_want(name):
+    return not name.startswith(EXTRA_PREFIX)
 
 
 class Vision:
@@ -38,6 +45,7 @@ class Vision:
         self.rc = meta.pop("_rc", {})
         self.tn = meta.pop("_tn", {})
         self.season = meta.pop("_season", {})
+        self.hw = meta.pop("_hw", {})
         self.templates = {}
         for name, info in meta.items():
             img = imread_any(os.path.join(template_dir, name + ".png"))
@@ -205,11 +213,45 @@ class Vision:
                     sel.append((t, lv))
         return cols, sel
 
-    def analyze(self, norm):
-        """화면에서 필요한 모든 정보를 한 번에 계산"""
+    # ---------- 스페셜매치 ----------
+    def sp_info(self, norm, info):
+        h = self.hw
+        out = {}
+        if info.get("sp_start", (False,))[0] and info.get("sp_tabs", (False,))[0]:
+            x1, y1, x2, y2 = h["badge_box"]
+            hsv = cv2.cvtColor(norm[y1:y2, x1:x2], cv2.COLOR_BGR2HSV)
+            mean = float(norm[y1:y2, x1:x2].mean())
+            # LV.1 배지만 회색 (흰 카드 배경이 지나가는 중이면 너무 밝아서 제외)
+            out["lv1"] = float((hsv[..., 1] > 70).mean()) < 0.3 and 110 < mean < 215
+        if info.get("sp_random", (False,))[0] or (info.get("select_title", (False,))[0]
+                                                  and info.get("sp_start", (False,))[0]):
+            def cyan(b):
+                x1, y1, x2, y2 = b
+                a = norm[y1:y2, x1:x2].astype(np.int16)
+                return int(((a[..., 0] > 180) & (a[..., 1] > 180) & (a[..., 2] < 90)).sum())
+            out["random_sel"] = cyan(h["cyan_right"]) > max(3000, cyan(h["cyan_left"]) * 2)
+            x1, y1, x2, y2 = h["slider_box"]
+            a = norm[y1:y2, x1:x2].astype(np.int16)
+            m = (a[..., 2] > 180) & (a[..., 1] > 150) & (a[..., 0] < 80)
+            xs = np.where(m.any(0))[0]
+            out["slider_px"] = int(m.sum())
+            out["slider_x"] = int(xs.max()) + x1 if len(xs) else None
+            x1, y1, x2, y2 = h["toggle_box"]
+            w = norm[y1:y2, x1:x2].min(axis=2) > 215
+            half = w.shape[1] // 2
+            out["direct_on"] = int(w[:, half:].sum()) > int(w[:, :half].sum()) + 50
+        return out
+
+    def analyze(self, norm, want=None):
+        """화면에서 필요한 모든 정보를 한 번에 계산. want(이름)->bool 이 있으면 그 템플릿만 찾음"""
         info = {}
+        if want is None:
+            want = default_want
         season = [n for n in self.templates if n.startswith(SEASON_PREFIX)]
         for name in self.templates:
+            if not want(name):
+                info[name] = (False, 0.0, None)
+                continue
             if name in season:
                 continue
             ok, score, pt = self.found(norm, name)
@@ -217,6 +259,8 @@ class Vision:
         # 시즌 마무리 화면 템플릿은 경기 중이 아닐 때만 찾음 (매 장면 계산 시간을 아끼려고)
         busy = any(info[n][0] for n in info if n not in SEASON_QUIET_OK)
         for name in season:
+            if not want(name):
+                continue
             if busy or (name.startswith("hd_") and not info.get("ls_title", (False,))[0]):
                 info[name] = (False, 0.0, None)
             else:
@@ -228,6 +272,7 @@ class Vision:
                                                  if info.get("ls_title", (False,))[0] else ({}, []))
             info["_rw_ready"] = (self._yellow(norm, self.season["reward_btn_box"]) > 1500
                                  if info.get("rw_title", (False,))[0] else None)
+        info["_sp"] = self.sp_info(norm, info) if self.hw else {}
         if self.tn:
             info["_tn_quick"] = (self.tn_quick_selected(norm)
                                  if info.get("select_title", (False,))[0] else None)

@@ -37,5 +37,23 @@
   "season_league": {
     "tier": "champions",
     "level": 1
+  },
+  "hw": {
+    "league": {
+      "on": true,
+      "n": 10,
+      "style": "full"
+    },
+    "rc": {
+      "on": true
+    },
+    "hr": {
+      "on": true,
+      "n": 5
+    },
+    "sp": {
+      "on": true,
+      "n": 3
+    }
   }
 }
