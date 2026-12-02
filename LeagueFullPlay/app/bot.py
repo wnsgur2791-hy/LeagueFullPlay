@@ -223,7 +223,7 @@ class Brain:
         if "rd_header" not in info:
             return None
         cfg = self.cfg
-        auto = cfg.get("season_auto", True)
+        auto = (cfg.get("_live") or cfg).get("season_auto", True)
         off_stop = "시즌이 끝나서 멈췄어요. ('다음 시즌까지 자동 진행'이 꺼져 있어요)"
         if not auto:
             self.finished = True
@@ -310,7 +310,8 @@ class Brain:
         return None
 
     def _league_select(self, info, now, taps, logs):
-        want = self.cfg.get("season_league") or {"tier": "champions", "level": 1}
+        live = self.cfg.get("_live") or self.cfg
+        want = live.get("season_league") or {"tier": "champions", "level": 1}
         tier, level = want.get("tier", "champions"), int(want.get("level", 1))
         name = f"{TIER_NAMES.get(tier, tier)} {level}"
         cols, sel = info.get("_ls_cols") or {}, info.get("_ls_sel") or []
@@ -896,6 +897,7 @@ class HwBrain:
         self.nav_wait = 0.0        # 화면을 바꾸는 탭 뒤에는 잠깐 기다림 (전환 중 화면을 잘못 보지 않게)
         self.back_seen = None      # 뒤로가기가 처음 보인 시각 (2초 그대로일 때만 누름)
         self.home_in_run = None    # 진행 중에 홈 화면이 보인 시각
+        self.entered, self.entered_until = None, 0.0   # 방금 모드 카드를 누른 모드
 
     _ready = Brain._ready
 
@@ -951,9 +953,14 @@ class HwBrain:
         return SpBrain(dict(self.cfg, max_games=n))
 
     @staticmethod
-    def _in_lobby(key, has):
+    def _in_lobby(key, has, info=None, just_entered=False):
         if key == "league":
-            return has("main_title") or has("select_title") or (has("lg_tabs") and has("main_playball"))
+            if has("main_title") or has("select_title") or (has("lg_tabs") and has("main_playball")):
+                return True
+            if just_entered and info:
+                # 리그 카드를 누른 직후: 시즌 마무리(페넌트레이스 종료 등)나 경기 화면이 바로 뜨는 경우
+                return any(v[0] for k, v in info.items() if not k.startswith("_") and isinstance(v, tuple)
+                           and not k.startswith(("rc_", "tn_", "hr_", "sp_", "nav_", "hd_")))
         if key == "rc":
             return has("rc_lobby")
         if key == "hr":
@@ -1008,7 +1015,7 @@ class HwBrain:
         if self.phase == "goto":
             if not has("nav_back"):
                 self.back_seen = None
-            if self._in_lobby(key, has):
+            if self._in_lobby(key, has, info, self.entered == key and now < self.entered_until):
                 if self.sub is None or self.sub_key != key:
                     self.sub = self._make_sub(key)
                     self.sub_key = key
@@ -1026,6 +1033,7 @@ class HwBrain:
                     taps.append(_hp("card_" + key))
                     logs.append(f"{tag}모드 선택 → {name}")
                     self.nav_wait = now + 10       # 로비가 뜰 때까지 (중간에 홈처럼 보이는 화면이 지나감)
+                    self.entered, self.entered_until = key, now + 30
                 return tag + "모드 선택", taps, logs, None, None
             if now < self.nav_wait:
                 return tag + f"{name} 들어가는 중", [], [], None, None

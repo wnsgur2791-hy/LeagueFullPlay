@@ -951,7 +951,7 @@ class App:
                 messagebox.showinfo("숙제", "숙제 칸에서 할 것을 하나 이상 체크해 주세요.")
                 return
         save_config(self.cfg)
-        run_cfg = dict(self.cfg, mode=special_mode) if special_mode else self.cfg
+        run_cfg = dict(self.cfg, mode=special_mode, _live=self.cfg) if special_mode else self.cfg
         m = run_cfg["mode"]
         rc = m.startswith("rc_")
         tn = m == "tournament"

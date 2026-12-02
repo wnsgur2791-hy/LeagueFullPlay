@@ -206,11 +206,15 @@ class Vision:
             ok, _s, pt = info.get("hd_" + t, (False, 0, None))
             if ok and pt:
                 cols[t] = pt[0]
-        sel = []
+        counts = []
         for t, cx in cols.items():
             for lv, (a, b) in enumerate(self.season["row_bounds"], start=1):
-                if self._yellow(norm, (cx - 95, a, cx + 95, b)) > 1000:
-                    sel.append((t, lv))
+                counts.append((self._yellow(norm, (cx - 95, a, cx + 95, b)), t, lv))
+        counts.sort(reverse=True)
+        sel = []
+        # 노란 테두리 칸 = 노란 점이 가장 많고, 다음 칸보다 2배 넘게 많은 칸 (해상도마다 개수가 달라서 비율로)
+        if counts and counts[0][0] >= 400 and (len(counts) == 1 or counts[0][0] >= 2 * counts[1][0]):
+            sel.append((counts[0][1], counts[0][2]))
         return cols, sel
 
     # ---------- 스페셜매치 ----------
