@@ -22,14 +22,14 @@ def _get(url, accept=None, timeout=8):
         return r.read()
 
 
-def webhook_url(repo):
+def webhook_url(repo, key="discord_webhook_b64"):
     """저장소 config.json 의 웹훅 주소 (API로 먼저, 안 되면 raw 주소로)"""
     try:
         data = _get(f"https://api.github.com/repos/{repo}/contents/config.json?ref=main",
                     accept="application/vnd.github.raw+json")
     except Exception:
         data = _get(f"https://raw.githubusercontent.com/{repo}/main/config.json?t={int(time.time())}")
-    b64 = json.loads(data.decode("utf-8")).get("discord_webhook_b64", "")
+    b64 = json.loads(data.decode("utf-8")).get(key, "")
     url = base64.b64decode(b64).decode("utf-8").strip()
     if not url.startswith("https://discord.com/api/webhooks/"):
         raise RuntimeError("제보 받는 주소가 설정되어 있지 않아요")
@@ -72,7 +72,7 @@ def send(repo, version, kind, name, text, info_lines=(), log_text=None, screen_p
     """제보 보내기. 실패하면 예외"""
     url = url or webhook_url(repo)
     payload = {
-        "username": "리그 풀플레이 제보",
+        "username": "컴프야 매크로 제보",
         "content": build_message(kind, name, text, list(info_lines)),
         "allowed_mentions": {"parse": []},          # @everyone 같은 호출 막기
     }
@@ -86,6 +86,20 @@ def send(repo, version, kind, name, text, info_lines=(), log_text=None, screen_p
         "Content-Type": ctype,
         "User-Agent": UA_FMT.format(repo=repo, ver=version),
     })
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        if r.status not in (200, 204):
+            raise RuntimeError(f"디스코드 응답 {r.status}")
+    return True
+
+
+def new_user(repo, version, user_id, timeout=15):
+    """새 사용자 알림 (익명 번호만). 실패하면 예외"""
+    url = webhook_url(repo, "discord_stats_webhook_b64")
+    payload = {"username": "컴프야 매크로 사용자", "allowed_mentions": {"parse": []},
+               "content": f"🆕 새 사용자 `{user_id}` · v{version}"}
+    req = urllib.request.Request(url, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                                 method="POST", headers={"Content-Type": "application/json",
+                                                         "User-Agent": UA_FMT.format(repo=repo, ver=version)})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         if r.status not in (200, 204):
             raise RuntimeError(f"디스코드 응답 {r.status}")

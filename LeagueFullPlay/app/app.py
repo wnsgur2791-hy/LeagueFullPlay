@@ -289,6 +289,7 @@ class App:
         self.log(f"컴프야 매크로 v{VERSION}을 켰습니다. 먼저 [연결 확인]을 눌러주세요.")
         self.root.after(3000, self.confirm_update)
         self.root.after(5000, self.make_shortcut)
+        self.root.after(8000, self.count_user)
 
     # ---------- 매크로 탭 ----------
     def build_macro_tab(self, parent):
@@ -478,6 +479,24 @@ class App:
         else:
             self.btn_start.configure(text="▶ 시작")
         self.fit_tab()
+
+    # ---------- 사용자 수 세기 (익명 번호, 처음 한 번만) ----------
+    def count_user(self):
+        if self.cfg.get("user_counted"):
+            return
+        if not self.cfg.get("user_id"):
+            import uuid
+            self.cfg["user_id"] = uuid.uuid4().hex[:8]
+            save_config(self.cfg)
+        uid = self.cfg["user_id"]
+
+        def work():
+            try:
+                report.new_user(REPO, VERSION, uid)
+                self.q.put(("user_counted", None))
+            except Exception:
+                pass                    # 못 보내면 다음에 켤 때 다시 (매크로 동작과는 상관없음)
+        threading.Thread(target=work, daemon=True).start()
 
     # ---------- 바탕화면 바로가기 ----------
     def make_shortcut(self):
@@ -850,6 +869,9 @@ class App:
                 kind, data = self.q.get_nowait()
                 if kind == "log":
                     self.log(data)
+                elif kind == "user_counted":
+                    self.cfg["user_counted"] = True
+                    save_config(self.cfg)
                 elif kind == "shortcut_done":
                     self.cfg["shortcut_done"] = True
                     save_config(self.cfg)
