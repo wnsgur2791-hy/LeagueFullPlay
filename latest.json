@@ -1,21 +1,19 @@
 {
- "version": "1.8.0",
- "ref": "d8f296bc88a2678e956ab9397df466b6d2ef7513",
+ "version": "1.8.1",
+ "ref": "634930396e9bbac98e569700ff63c8dfa63230c6",
  "prog_dir": "LeagueFullPlay",
  "notes": [
-  "화면 개편: 매크로(모드 버튼으로 설정 전환, 모드별 최대 횟수) / 숙제 / 고급 설정 탭",
-  "숙제 진행 상황을 한 줄로 표시, 홈 광고창 '오늘은 그만보기' 자동으로 닫기",
-  "야구공 아이콘, 검은 CMD 창 없이 켜기, 바탕화면 바로가기 자동 생성"
+  "사용자 수 세기: 처음 켤 때 익명 번호로 한 번만 알림"
  ],
  "files": {
   "app/adb_client.py": "7ed83571ffc698034927f2a7f1c212b8d7b5a835d71dd1e9575a29f234fb30bb",
-  "app/app.py": "9197efe2cd02c02039ff3c20de2f700e6a34af1aa36ea8e4f8b8dd0566fbed0a",
+  "app/app.py": "dd0df126420d8e29f89c540a295c79299715a40b434320e6a83c04430da9fa31",
   "app/bot.py": "a4e628fd656daa3c639191fbd5eb8c64f6544ba97c15b871a1f37e3ab2bf6a48",
   "app/config_default.json": "ad7e280577a33a443e8a97f922ed36145f8344c86b19bf48065baedfe6368a5a",
   "app/icon.ico": "36d9945bcdd8dac0be4478453874964d0a6d3253d900b5edc16a68f5042976ea",
   "app/icon.png": "bac4a67bef2ebea713cfd930d283230d8bb7281275591c0c9d517047c27e777d",
   "app/launcher.py": "33b929e6f096805cd67c74b5eca234e7e30d78a496db70ecd2877d05c8f9e3ee",
-  "app/report.py": "e9bc69a5773a4f81d32e4733a006e9c19717efd22972646ae16a4487b59f584b",
+  "app/report.py": "b2404983569af018c6216ca120f6e67ae72d88d38b94dd98bf01806db4f11763",
   "app/templates/al_reward.png": "610c244ad7d7e54a9bdc9af820e1f38470e176bf056f664fdb6c0e905ab9ab89",
   "app/templates/al_skip.png": "b8a18efcbca070e8593eed39d51239dc72de8738d3e41f84bb67d30b56ac07c1",
   "app/templates/alert_ok.png": "0cf6fb6e78ed0f106d65072a8eeb3ec3bab74eff9009767e38621a0dced2ccb5",
@@ -90,7 +88,7 @@
   "app/templates/tn_rewards.png": "9ad040001fb3947e909aca2cdc6d4e398d9202f78812abe2cef119ac999816be",
   "app/templates/tn_win.png": "8de256bc86052458c914eb7bd0bb5740b0731b2f417cd0f05612a7382bc767b0",
   "app/updater.py": "6d9cccbea3ed6edecd9e6e23c1720b1ce213358152e312c6a5380fe7d1b56c8e",
-  "app/version.py": "7a191fbd23a7531197a7c76e0e2f17e375b737e86f3f4a4161be2c2fd3dc72dc",
+  "app/version.py": "307281a124aa4d415df05c7c5817b6ad77c256806473462c56e1dc53de308d9f",
   "app/vision.py": "3e954261500eae8c54ed759363fc97b540e8e786defc25e4aa531512f3c4e021",
   "requirements.txt": "bde984a7073014854a116de0a82ed437ed8ac9e9bd847ac189dbea70ae86cc43",
   "사용법.txt": "a19ffcfc0f37c2624c78e89c144edc93b034b47f2f445b8f0569998cbd8f3488"
