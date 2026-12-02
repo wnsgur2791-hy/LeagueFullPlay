@@ -1,14 +1,16 @@
 {
- "version": "1.8.1",
- "ref": "634930396e9bbac98e569700ff63c8dfa63230c6",
+ "version": "1.8.2",
+ "ref": "43d869e746165082dda7fea2f8ff9774a5cb6463",
  "prog_dir": "LeagueFullPlay",
  "notes": [
-  "사용자 수 세기: 처음 켤 때 익명 번호로 한 번만 알림"
+  "숙제: 리그에 들어갔을 때 리그 메인 대신 페넌트레이스 종료 같은 시즌 화면이 바로 떠도 이어서 진행",
+  "참가 리그 선택: 노란 테두리를 해상도와 상관없이 알아보게 고쳐서 [확인]을 누름",
+  "실행 중에 바꾼 '다음 시즌 리그' 설정도 바로 반영"
  ],
  "files": {
   "app/adb_client.py": "7ed83571ffc698034927f2a7f1c212b8d7b5a835d71dd1e9575a29f234fb30bb",
-  "app/app.py": "dd0df126420d8e29f89c540a295c79299715a40b434320e6a83c04430da9fa31",
-  "app/bot.py": "a4e628fd656daa3c639191fbd5eb8c64f6544ba97c15b871a1f37e3ab2bf6a48",
+  "app/app.py": "131b09d947dc2fc72fc642994c5745800413e7911dd22966d7c4b1b1c4ee3c85",
+  "app/bot.py": "049fdedd26c0e572f56c82871e343b2ff6481435d9ad469f10c251fb9e8fb11d",
   "app/config_default.json": "ad7e280577a33a443e8a97f922ed36145f8344c86b19bf48065baedfe6368a5a",
   "app/icon.ico": "36d9945bcdd8dac0be4478453874964d0a6d3253d900b5edc16a68f5042976ea",
   "app/icon.png": "bac4a67bef2ebea713cfd930d283230d8bb7281275591c0c9d517047c27e777d",
@@ -88,8 +90,8 @@
   "app/templates/tn_rewards.png": "9ad040001fb3947e909aca2cdc6d4e398d9202f78812abe2cef119ac999816be",
   "app/templates/tn_win.png": "8de256bc86052458c914eb7bd0bb5740b0731b2f417cd0f05612a7382bc767b0",
   "app/updater.py": "6d9cccbea3ed6edecd9e6e23c1720b1ce213358152e312c6a5380fe7d1b56c8e",
-  "app/version.py": "307281a124aa4d415df05c7c5817b6ad77c256806473462c56e1dc53de308d9f",
-  "app/vision.py": "3e954261500eae8c54ed759363fc97b540e8e786defc25e4aa531512f3c4e021",
+  "app/version.py": "02455f6703a22d4f1194e19cac31d17c80b993f172bb226b737bdc12dbbce3d3",
+  "app/vision.py": "711a1e1bcd8e0645dd70af0c5e6074e43fd6477ff3c37e8d781e80d85983145f",
   "requirements.txt": "bde984a7073014854a116de0a82ed437ed8ac9e9bd847ac189dbea70ae86cc43",
   "사용법.txt": "a19ffcfc0f37c2624c78e89c144edc93b034b47f2f445b8f0569998cbd8f3488"
  }
