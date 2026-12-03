@@ -900,10 +900,15 @@ HW_ORDER = [("league", "리그"), ("rc", "랭챌"), ("hr", "홈런레이스"), (
 class HwBrain:
     """숙제: 체크한 것만 리그 → 랭챌 → 홈런레이스 → 스페셜매치 순서로. 하나 끝날 때마다 홈으로 나왔다가 다음 것"""
 
-    def __init__(self, cfg):
+    def __init__(self, cfg, single=None):
         self.cfg = cfg
         hw = cfg.get("hw") or {}
-        self.tasks = [(k, name) for k, name in HW_ORDER if (hw.get(k) or {}).get("on")]
+        self.single = single is not None        # 매크로 탭의 모드 하나 (홈에서 시작해도 들어가게 감싼 것)
+        if self.single:
+            key, sub = single
+            self.tasks = [(key, dict(HW_ORDER)[key])]
+        else:
+            self.tasks = [(k, name) for k, name in HW_ORDER if (hw.get(k) or {}).get("on")]
         self.idx = 0
         self.phase = "goto"
         self.sub = None
@@ -915,6 +920,9 @@ class HwBrain:
         self.back_seen = None      # 뒤로가기가 처음 보인 시각 (2초 그대로일 때만 누름)
         self.home_in_run = None    # 진행 중에 홈 화면이 보인 시각
         self.entered, self.entered_until = None, 0.0   # 방금 모드 카드를 누른 모드
+        if self.single:
+            # 바로 그 모드로 시작 (로비·경기 중이면 그대로, 홈 화면이 3초 보이면 들어감)
+            self.sub, self.sub_key, self.phase = single[1], single[0], "run"
 
     _ready = Brain._ready
 
@@ -925,6 +933,8 @@ class HwBrain:
     @property
     def progress(self):
         """숙제 전체 진행을 한 줄로: 랭챌 ✔ → 홈런레이스 진행 중 (3/5) → 스페셜매치 대기"""
+        if self.single:
+            return ""
         hw = self.cfg.get("hw") or {}
         parts = []
         for i, (key, name) in enumerate(self.tasks):
@@ -996,7 +1006,7 @@ class HwBrain:
             self.finished = True
             return "홈", [], ["숙제를 모두 끝냈어요!"], None, "숙제를 모두 끝냈어요."
         key, name = self.tasks[self.idx]
-        tag = f"[숙제 {self.idx + 1}/{len(self.tasks)} {name}] "
+        tag = "" if self.single else f"[숙제 {self.idx + 1}/{len(self.tasks)} {name}] "
 
         if has("nav_ad"):
             # 홈 화면 광고창: [오늘은 그만보기]
@@ -1014,10 +1024,13 @@ class HwBrain:
                 elif now - self.home_in_run >= 3:
                     self.phase = "goto"
                     self.home_in_run = None
-                    return tag + "홈", [], [f"{tag}홈 화면으로 나와 있어서 다시 들어가요"], None, None
+                    return tag + "홈", [], [f"{tag}홈 화면이라서 {name}(으)로 들어가요"], None, None
                 return tag + "홈(확인 중)", [], [], None, None
             self.home_in_run = None
             screen, taps, logs, neutral, stop = self.sub.step(info, now)
+            if stop and self.single:
+                self.finished = getattr(self.sub, "finished", False)
+                return tag + screen, taps, logs, neutral, stop
             if stop:
                 if getattr(self.sub, "finished", False):
                     logs.append(f"{tag}끝: {stop} → 홈으로 나가요")
@@ -1125,15 +1138,16 @@ def make_brain(cfg, vision=None):
     mode = cfg.get("mode")
     if mode == "homework":
         return HwBrain(cfg)
-    if mode == "homerun":
-        return HrBrain(cfg)
-    if mode == "special":
-        return SpBrain(cfg)
-    if cfg.get("mode") == "tournament":
+    if mode == "tournament":
         return TnBrain(cfg)
-    if str(cfg.get("mode", "")).startswith("rc_"):
-        return RcBrain(cfg)
-    return Brain(cfg)
+    # 나머지 모드는 홈 화면에서 시작해도 그 모드로 들어가게 감쌈
+    if mode == "homerun":
+        return HwBrain(cfg, single=("hr", HrBrain(cfg)))
+    if mode == "special":
+        return HwBrain(cfg, single=("sp", SpBrain(cfg)))
+    if str(mode or "").startswith("rc_"):
+        return HwBrain(cfg, single=("rc", RcBrain(cfg)))
+    return HwBrain(cfg, single=("league", Brain(cfg)))
 
 
 class Bot(threading.Thread):
