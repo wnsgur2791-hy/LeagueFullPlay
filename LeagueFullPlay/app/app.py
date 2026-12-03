@@ -710,7 +710,7 @@ class App:
             return
         self.adv_save(quiet=True)
         norm, _, _ = Vision.normalize(frame)
-        info = self.vision.analyze(norm)
+        info = self.vision.analyze(norm, full=True)
         for name, lab in self.adv_score_labels.items():
             ok, score, _pt = info[name]
             lab.configure(text=f"{score:.2f}", fg=("#1a8f2e" if ok else "#888888"))
@@ -1013,7 +1013,7 @@ class App:
         if frame is None:
             return
         norm, _, _ = Vision.normalize(frame)
-        info = self.vision.analyze(norm)
+        info = self.vision.analyze(norm, full=True)
         brain = make_brain(self.cfg, self.vision)
         screen, taps, _logs, _n, _s = brain.step(info, time.time())
         self.log(f"── 인식 테스트: '{screen}' 으로 판단 (누를 위치 {taps or '없음'}) ──")

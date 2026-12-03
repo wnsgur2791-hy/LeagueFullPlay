@@ -7,6 +7,8 @@ import gc
 import os
 import threading
 import time
+
+import numpy as np
 from datetime import datetime
 
 import cv2
@@ -386,6 +388,8 @@ class RcBrain:
         self.sim_switches = 0      # 갱신 횟수 (화면의 두 번째 칸)
         self.last_action = {}
         self.series_since = None   # 연속 경기 진행 시작 시각
+        self.last_thumb = None     # 화면이 멈춰 있는지 비교용
+        self.still_since = None    # 화면이 그대로인 채로 지난 시각
         self.after_series = None   # 결과 확인을 누른 시각 (승급 화면 등 넘기기)
         self.after_taps = 0
         self.started_logged = False
@@ -517,6 +521,19 @@ class RcBrain:
         else:
             if self.series_since is not None:
                 screen = "연속 경기 진행 중"
+                # 연속 경기 도중 승급 창 등이 떠서 화면이 20초 넘게 그대로면 가운데를 눌러 넘김
+                thumb = info.get("_thumb")
+                if thumb is not None and self.last_thumb is not None and \
+                        float(np.abs(thumb - self.last_thumb).mean()) < 2.0:
+                    if self.still_since is None:
+                        self.still_since = now
+                else:
+                    self.still_since = None
+                self.last_thumb = thumb
+                if self.still_since is not None and now - self.still_since >= cfg.get("rc_still_sec", 20) \
+                        and self._ready("rc_still", now, 6.0):
+                    taps.append(self._p("center"))
+                    logs.append("연속 경기 중 화면이 20초 넘게 그대로라서 가운데를 눌러 넘겨요 (승급 창일 수 있어요)")
                 if now - self.series_since > cfg.get("rc_series_timeout_sec", 900):
                     stop = "연속 경기가 15분 안에 끝나지 않아서 멈췄어요."
             elif self.after_series is not None and now - self.after_series < 30:

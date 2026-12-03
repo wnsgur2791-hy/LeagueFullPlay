@@ -246,9 +246,12 @@ class Vision:
             out["direct_on"] = int(w[:, half:].sum()) > int(w[:, :half].sum()) + 50
         return out
 
-    def analyze(self, norm, want=None):
-        """화면에서 필요한 모든 정보를 한 번에 계산. want(이름)->bool 이 있으면 그 템플릿만 찾음"""
+    def analyze(self, norm, want=None, full=False):
+        """화면에서 필요한 모든 정보를 한 번에 계산. want(이름)->bool 이 있으면 그 템플릿만 찾음.
+        full=True: 고급 설정·인식 테스트용으로 모든 템플릿 점수를 계산 (평소엔 그 모드에 필요한 것만)"""
         info = {}
+        if full:
+            want = lambda _n: True  # noqa: E731
         if want is None:
             want = default_want
         season = [n for n in self.templates if n.startswith(SEASON_PREFIX)]
@@ -265,7 +268,7 @@ class Vision:
         for name in season:
             if not want(name):
                 continue
-            if busy or (name.startswith("hd_") and not info.get("ls_title", (False,))[0]):
+            if not full and (busy or (name.startswith("hd_") and not info.get("ls_title", (False,))[0])):
                 info[name] = (False, 0.0, None)
             else:
                 info[name] = self.found(norm, name)
@@ -277,6 +280,9 @@ class Vision:
             info["_rw_ready"] = (self._yellow(norm, self.season["reward_btn_box"]) > 1500
                                  if info.get("rw_title", (False,))[0] else None)
         info["_sp"] = self.sp_info(norm, info) if self.hw else {}
+        # 화면이 멈춰 있는지 보려고 아주 작은 흑백 그림을 같이 넘김
+        info["_thumb"] = cv2.resize(cv2.cvtColor(norm, cv2.COLOR_BGR2GRAY), (24, 42),
+                                    interpolation=cv2.INTER_AREA).astype(np.int16)
         if self.tn:
             info["_tn_quick"] = (self.tn_quick_selected(norm)
                                  if info.get("select_title", (False,))[0] else None)
