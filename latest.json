@@ -1,16 +1,15 @@
 {
- "version": "1.8.2",
- "ref": "43d869e746165082dda7fea2f8ff9774a5cb6463",
+ "version": "1.8.3",
+ "ref": "b6c833c5cdd377361ebe52b24a02f600c5eb52b9",
  "prog_dir": "LeagueFullPlay",
  "notes": [
-  "숙제: 리그에 들어갔을 때 리그 메인 대신 페넌트레이스 종료 같은 시즌 화면이 바로 떠도 이어서 진행",
-  "참가 리그 선택: 노란 테두리를 해상도와 상관없이 알아보게 고쳐서 [확인]을 누름",
-  "실행 중에 바꾼 '다음 시즌 리그' 설정도 바로 반영"
+  "랭챌: 연속 경기 중 승급 창 등으로 화면이 20초 넘게 멈춰 있으면 가운데를 눌러 넘김",
+  "고급 설정·인식 테스트: 모든 이미지의 점수를 보여줌 (전엔 그 모드에서만 쓰는 이미지는 0.00으로 보였음)"
  ],
  "files": {
   "app/adb_client.py": "7ed83571ffc698034927f2a7f1c212b8d7b5a835d71dd1e9575a29f234fb30bb",
-  "app/app.py": "131b09d947dc2fc72fc642994c5745800413e7911dd22966d7c4b1b1c4ee3c85",
-  "app/bot.py": "049fdedd26c0e572f56c82871e343b2ff6481435d9ad469f10c251fb9e8fb11d",
+  "app/app.py": "361a67e7cbb3b442103d9819b5d45de36e1ce6908c1389ef596c4cd511dd8500",
+  "app/bot.py": "cc14516906b530291c777c065ec1210c6f52e223a0509add2aef388e3eb314fb",
   "app/config_default.json": "ad7e280577a33a443e8a97f922ed36145f8344c86b19bf48065baedfe6368a5a",
   "app/icon.ico": "36d9945bcdd8dac0be4478453874964d0a6d3253d900b5edc16a68f5042976ea",
   "app/icon.png": "bac4a67bef2ebea713cfd930d283230d8bb7281275591c0c9d517047c27e777d",
@@ -90,8 +89,8 @@
   "app/templates/tn_rewards.png": "9ad040001fb3947e909aca2cdc6d4e398d9202f78812abe2cef119ac999816be",
   "app/templates/tn_win.png": "8de256bc86052458c914eb7bd0bb5740b0731b2f417cd0f05612a7382bc767b0",
   "app/updater.py": "6d9cccbea3ed6edecd9e6e23c1720b1ce213358152e312c6a5380fe7d1b56c8e",
-  "app/version.py": "02455f6703a22d4f1194e19cac31d17c80b993f172bb226b737bdc12dbbce3d3",
-  "app/vision.py": "711a1e1bcd8e0645dd70af0c5e6074e43fd6477ff3c37e8d781e80d85983145f",
+  "app/version.py": "2f2d4e8adfeca159032e1af9085ed87c0801c0931d2bec1c856614d12d369326",
+  "app/vision.py": "05d3e28b97b68b90e8e1dfef56ab70ecb35e68ac5faf00e65ebee058ffb49291",
   "requirements.txt": "bde984a7073014854a116de0a82ed437ed8ac9e9bd847ac189dbea70ae86cc43",
   "사용법.txt": "a19ffcfc0f37c2624c78e89c144edc93b034b47f2f445b8f0569998cbd8f3488"
  }
