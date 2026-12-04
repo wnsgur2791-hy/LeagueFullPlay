@@ -1,19 +1,21 @@
 {
- "version": "1.8.4",
- "ref": "31b4fdac32bf0b20bb01494d9e29de32ac48f95e",
+ "version": "1.8.5",
+ "ref": "2ee886daeee95b8a44c98afc33e6e87408253189",
  "prog_dir": "LeagueFullPlay",
  "notes": [
-  "리그·랭챌·홈런레이스·스페셜매치를 홈 화면에서 시작해도 알아서 그 모드로 들어가서 진행"
+  "숙제: 팀마다 색이 다른 아래 '뒤로가기'도 알아봐서 홈으로 나감",
+  "플레이 볼 뒤 모드 선택 화면에서 시작해도 그 모드로 들어감",
+  "신고에 답장 ID를 붙이고, 개발자 답장·공지를 매크로 창으로 받음"
  ],
  "files": {
   "app/adb_client.py": "7ed83571ffc698034927f2a7f1c212b8d7b5a835d71dd1e9575a29f234fb30bb",
-  "app/app.py": "6eb35c3eda2e244f3a6c2fd1843e0854d873aa026855e528e665e9f03cb4103d",
-  "app/bot.py": "f313b020b68a07cf3e3c55b42dbc99bfad0483e5521347faf9183d9f0a806163",
+  "app/app.py": "79aaec4bf98a8fd595c318fe001f5ee91fedf33d94486ef901ecc22ea6850fd1",
+  "app/bot.py": "f380a01e123cd9da66fab2857526e93f42a8e64bcac1e82105d03da7e06b40ed",
   "app/config_default.json": "ad7e280577a33a443e8a97f922ed36145f8344c86b19bf48065baedfe6368a5a",
   "app/icon.ico": "36d9945bcdd8dac0be4478453874964d0a6d3253d900b5edc16a68f5042976ea",
   "app/icon.png": "bac4a67bef2ebea713cfd930d283230d8bb7281275591c0c9d517047c27e777d",
   "app/launcher.py": "33b929e6f096805cd67c74b5eca234e7e30d78a496db70ecd2877d05c8f9e3ee",
-  "app/report.py": "b2404983569af018c6216ca120f6e67ae72d88d38b94dd98bf01806db4f11763",
+  "app/report.py": "c7d355b40ac602e49f3f4d61fd95650cf0a4d5f9f7a079400c58a59401c9d8e6",
   "app/templates/al_reward.png": "610c244ad7d7e54a9bdc9af820e1f38470e176bf056f664fdb6c0e905ab9ab89",
   "app/templates/al_skip.png": "b8a18efcbca070e8593eed39d51239dc72de8738d3e41f84bb67d30b56ac07c1",
   "app/templates/alert_ok.png": "0cf6fb6e78ed0f106d65072a8eeb3ec3bab74eff9009767e38621a0dced2ccb5",
@@ -50,7 +52,7 @@
   "app/templates/main_title.png": "e40766faa606cb7a2cd3103e7e3bada1b5b7abbf56ccd532f159c1cc998867aa",
   "app/templates/menu_continue.png": "58983ca9a6f84d7ad12bbe2e267630cd7d3071c43df5fa47ea95a0c3bd40c12c",
   "app/templates/menu_sim.png": "6c85312aa240af435567b5aa360abf5b8c29bb0933d9dc454f23bba3a8ed3fc0",
-  "app/templates/meta.json": "1eac7a9d1494be9bc2b392a1ec969bfc46ddf8284cb70219b8b73615e246a1ca",
+  "app/templates/meta.json": "02032fffb7eb5b9c23b964f0ef31d8ad949daccb84e738aec0399cbff093a825",
   "app/templates/mvp_next.png": "631d5bfa30c7962f1afa3a83e54ea40a74cedd1492e2aaed9066dd2a11661b88",
   "app/templates/mvp_title.png": "ad569a7b8874831fc0565c183185666bec66499d3c14d8424658616d39a5efe5",
   "app/templates/nav_ad.png": "8b2a123f3a918933f7193c6fd8f5c92b18c312c68ae0edd06b05a05772fec791",
@@ -88,8 +90,8 @@
   "app/templates/tn_rewards.png": "9ad040001fb3947e909aca2cdc6d4e398d9202f78812abe2cef119ac999816be",
   "app/templates/tn_win.png": "8de256bc86052458c914eb7bd0bb5740b0731b2f417cd0f05612a7382bc767b0",
   "app/updater.py": "6d9cccbea3ed6edecd9e6e23c1720b1ce213358152e312c6a5380fe7d1b56c8e",
-  "app/version.py": "efad4f5e19bf758d83191c7140f28212bf5bee94960574bef2a13e5f53507250",
-  "app/vision.py": "05d3e28b97b68b90e8e1dfef56ab70ecb35e68ac5faf00e65ebee058ffb49291",
+  "app/version.py": "072a58e48e0f3bd068b1934da1dfd8e2e26e484f8b847daad88656a2b15d327a",
+  "app/vision.py": "602d6f6a5d896d171be0a585a5fc8425a6a2eddb46ec58f8b40ccdf84c1326d2",
   "requirements.txt": "bde984a7073014854a116de0a82ed437ed8ac9e9bd847ac189dbea70ae86cc43",
   "사용법.txt": "a19ffcfc0f37c2624c78e89c144edc93b034b47f2f445b8f0569998cbd8f3488"
  }
