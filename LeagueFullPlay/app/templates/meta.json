@@ -934,13 +934,14 @@
    1351
   ],
   "margin": 40,
-  "threshold": 0.75,
+  "threshold": 0.6,
   "search": [
    0,
    1270,
    768,
    1366
-  ]
+  ],
+  "white": true
  },
  "hr_play": {
   "box": [

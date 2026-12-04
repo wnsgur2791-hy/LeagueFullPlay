@@ -290,6 +290,7 @@ class App:
         self.root.after(3000, self.confirm_update)
         self.root.after(5000, self.make_shortcut)
         self.root.after(8000, self.count_user)
+        self.root.after(12000, self.check_messages)
 
     # ---------- 매크로 탭 ----------
     def build_macro_tab(self, parent):
@@ -481,14 +482,17 @@ class App:
         self.fit_tab()
 
     # ---------- 사용자 수 세기 (익명 번호, 처음 한 번만) ----------
-    def count_user(self):
-        if self.cfg.get("user_counted"):
-            return
+    def ensure_user_id(self):
         if not self.cfg.get("user_id"):
             import uuid
             self.cfg["user_id"] = uuid.uuid4().hex[:8]
             save_config(self.cfg)
-        uid = self.cfg["user_id"]
+        return self.cfg["user_id"]
+
+    def count_user(self):
+        uid = self.ensure_user_id()
+        if self.cfg.get("user_counted"):
+            return
 
         def work():
             try:
@@ -497,6 +501,43 @@ class App:
             except Exception:
                 pass                    # 못 보내면 다음에 켤 때 다시 (매크로 동작과는 상관없음)
         threading.Thread(target=work, daemon=True).start()
+
+    # ---------- 개발자 답장·공지 (저장소 messages.json, 켤 때와 10분마다) ----------
+    def check_messages(self):
+        uid = self.ensure_user_id()
+
+        def work():
+            try:
+                msgs = report.fetch_messages(REPO)
+            except Exception:
+                msgs = None
+            self.q.put(("messages", (uid, msgs)))
+        threading.Thread(target=work, daemon=True).start()
+        self.root.after(10 * 60 * 1000, self.check_messages)
+
+    def on_messages(self, data):
+        uid, msgs = data
+        if not msgs:
+            return
+        seen = list(self.cfg.get("seen_msgs") or [])
+        first = not self.cfg.get("msgs_init")
+        new = []
+        for m in msgs:
+            mid, to = str(m.get("id", "")), str(m.get("to", "all"))
+            if not mid or mid in seen or to not in ("all", uid):
+                continue
+            seen.append(mid)
+            if first and to == "all":
+                continue                      # 처음 켠 사람에게 예전 공지까지 보여주지 않음
+            new.append(m)
+        self.cfg["seen_msgs"] = seen[-300:]
+        self.cfg["msgs_init"] = True
+        save_config(self.cfg)
+        for m in new:
+            title = "📨 개발자 답장" if m.get("to") != "all" else "📢 공지"
+            text = str(m.get("text", "")).strip()
+            self.log(f"{title}: {text}")
+            messagebox.showinfo(title, text, parent=self.root)
 
     # ---------- 바탕화면 바로가기 ----------
     def make_shortcut(self):
@@ -628,6 +669,7 @@ class App:
                         screen = buf.tobytes() if ok else None
             else:
                 info = [f"v{VERSION}"]
+            info.append(f"답장 ID: `{self.cfg.get('user_id', '?')}`")
             report.send(REPO, VERSION, kind, name, body, info, log_text, screen)
             self.last_report = time.time()
             self.q.put(("report_done", (True, "보냈어요. 고마워요!", win, send_btn)))
@@ -869,6 +911,8 @@ class App:
                 kind, data = self.q.get_nowait()
                 if kind == "log":
                     self.log(data)
+                elif kind == "messages":
+                    self.on_messages(data)
                 elif kind == "user_counted":
                     self.cfg["user_counted"] = True
                     save_config(self.cfg)

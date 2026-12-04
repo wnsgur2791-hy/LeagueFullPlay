@@ -19,3 +19,5 @@
 - GUI(v1.8.0~): 탭 매크로(모드 버튼 5개 → 그 모드 설정 패널만 표시, 최대 횟수는 cfg max_by[league/rc/tournament/homerun/special]) / 숙제 / 고급 설정. 버튼·진행·로그는 탭 아래 공통, [▶ 시작]은 숙제 탭이면 숙제. 진행 상황에 HwBrain.progress 한 줄 (Bot.on_status 4번째 값). 아이콘 app/icon.ico·icon.png. launcher.py: bat(콘솔)에서 켜지면 업데이트 후 pythonw로 `--gui` 다시 띄우고 종료, 출력은 logs/실행오류.txt. 첫 실행 때 바탕화면 바로가기(pythonw + launcher, cfg shortcut_done). 숙제는 홈 광고창(nav_ad '오늘은 그만보기') 닫음.
 - 사용자 수(v1.8.1~): 처음 켤 때 익명 user_id(8자리) 만들고 저장소 config.json 의 discord_stats_webhook_b64 로 "🆕 새 사용자" 한 번 보냄 (report.new_user). 성공하면 사용자 config user_counted=true. 실패하면 다음 실행 때 다시.
 - 홈에서 시작(v1.8.4~): make_brain 이 리그/랭챌/홈런/스페셜 단독 모드를 HwBrain(cfg, single=(key, 서브브레인))으로 감쌈 → run 단계로 바로 시작, 홈 화면 3초 보이면 그 모드로 들어감. 서브가 멈추면 그대로 멈춤. 토너먼트는 감싸지 않음.
+- v1.8.5: nav_back 은 meta "white": true → 흰 글자만 비교(vision.white_mask, 팀 테마마다 뒤로가기 줄 색이 달라서). 진행 중 모드 선택 화면(nav_mode)이 보이면 그 모드 카드로 감.
+- 개발자 답장·공지: 저장소 루트 messages.json {messages:[{id,to(8자리 답장ID|all),date,text}]}. 보내기 = `python tools/reply.py <ID|all> "말"` (commit+push). 매크로는 켤 때 12초 뒤·10분마다 읽어서 창으로 보여주고 cfg seen_msgs 에 기록. 처음 읽을 때 예전 all 공지는 건너뜀. 신고 글에 '답장 ID' 줄 포함.

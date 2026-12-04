@@ -104,3 +104,13 @@ def new_user(repo, version, user_id, timeout=15):
         if r.status not in (200, 204):
             raise RuntimeError(f"디스코드 응답 {r.status}")
     return True
+
+
+def fetch_messages(repo):
+    """저장소 messages.json 의 개발자 답장·공지 목록 (API로 먼저, 안 되면 raw)"""
+    try:
+        data = _get(f"https://api.github.com/repos/{repo}/contents/messages.json?ref=main",
+                    accept="application/vnd.github.raw+json")
+    except Exception:
+        data = _get(f"https://raw.githubusercontent.com/{repo}/main/messages.json?t={int(time.time())}")
+    return json.loads(data.decode("utf-8")).get("messages", [])

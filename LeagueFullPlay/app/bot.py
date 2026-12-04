@@ -961,7 +961,7 @@ class HwBrain:
 
     def want(self, name):
         if self.phase == "run" and self.sub is not None:
-            if name in ("nav_home", "nav_ad"):
+            if name in ("nav_home", "nav_ad", "nav_mode"):
                 return True
             w = getattr(self.sub, "want", None)
             return w(name) if w else not name.startswith(("hr_", "sp_", "nav_"))
@@ -1017,6 +1017,11 @@ class HwBrain:
             return tag + "홈 광고창", taps, logs, None, None
 
         if self.phase == "run":
+            if has("nav_mode"):
+                # 플레이 볼을 누른 모드 선택 화면에서 시작한 경우 등: 바로 그 모드 카드를 누르러 감
+                self.phase = "goto"
+                self.home_in_run = None
+                return self.step(info, now)
             if has("nav_home"):
                 # 진행 중인데 홈 화면 → 3초 그대로면 다시 그 모드로 들어감 (하던 횟수는 이어서)
                 if self.home_in_run is None:

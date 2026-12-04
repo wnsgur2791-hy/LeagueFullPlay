@@ -29,6 +29,14 @@ SEASON_PREFIX = ("rd_", "ss_", "lg_", "al_", "rw_", "ls_", "ns_", "pw_", "hd_")
 SEASON_QUIET_OK = {"result_next", "main_playball", "alert_ok", "select_start", "mvp_next", "nav_back"}
 
 
+def white_mask(img):
+    """흰 글자만 남긴 흑백 그림 (밝고 색이 거의 없는 점 = 255)"""
+    g = img.min(axis=2) if img.ndim == 3 else img
+    mx = img.max(axis=2) if img.ndim == 3 else img
+    m = ((g > 175) & (mx.astype(np.int16) - g < 45)).astype(np.uint8) * 255
+    return cv2.GaussianBlur(m, (3, 3), 0)
+
+
 EXTRA_PREFIX = ("hr_", "sp_", "nav_")     # 홈런레이스·스페셜매치·홈 이동: 그 모드일 때만 찾음
 
 
@@ -51,6 +59,9 @@ class Vision:
             img = imread_any(os.path.join(template_dir, name + ".png"))
             if img is None:
                 raise FileNotFoundError(f"템플릿 파일이 없습니다: {name}.png")
+            white = info.get("white", False)
+            if white:
+                img = white_mask(img)
             variants = []
             for s in SCALES:
                 if s == 1.0:
@@ -64,6 +75,7 @@ class Vision:
                 "search": info.get("search"),          # 있으면 이 넓은 영역 전체에서 찾음
                 "threshold": info["threshold"],
                 "default_threshold": info["threshold"],
+                "white": white,                        # 흰 글자만 비교 (배경 색이 팀마다 달라도 찾게)
             }
 
     def set_thresholds(self, overrides):
@@ -94,12 +106,15 @@ class Vision:
             rx1, ry1 = max(0, x1 - m), max(0, y1 - m)
             rx2, ry2 = min(NORM_W, x2 + m), min(NORM_H, y2 + m)
         roi = norm[ry1:ry2, rx1:rx2]
+        if t.get("white"):
+            roi = white_mask(roi)
         best, best_pt = -1.0, None
         for tpl in t["imgs"]:
             th, tw = tpl.shape[:2]
             if roi.shape[0] < th or roi.shape[1] < tw:
                 continue
             res = cv2.matchTemplate(roi, tpl, cv2.TM_CCOEFF_NORMED)
+            res = np.nan_to_num(res, nan=0.0, posinf=0.0, neginf=0.0)
             _, mx, _, loc = cv2.minMaxLoc(res)
             if mx > best:
                 best = mx
