@@ -1,17 +1,15 @@
 {
- "version": "1.8.5",
- "ref": "2ee886daeee95b8a44c98afc33e6e87408253189",
+ "version": "1.9.0",
+ "ref": "19c14ca79f77176eaec76ef92a7eac4f38669688",
  "prog_dir": "LeagueFullPlay",
  "notes": [
-  "숙제: 팀마다 색이 다른 아래 '뒤로가기'도 알아봐서 홈으로 나감",
-  "플레이 볼 뒤 모드 선택 화면에서 시작해도 그 모드로 들어감",
-  "신고에 답장 ID를 붙이고, 개발자 답장·공지를 매크로 창으로 받음"
+  "ADB가 계속 끊기면 LD플레이어(쓰던 그 창만)를 자동으로 껐다 켜고 컴프야를 실행해서 홈부터 이어서 진행 (1시간에 3번 넘게 필요하면 멈춤)"
  ],
  "files": {
-  "app/adb_client.py": "7ed83571ffc698034927f2a7f1c212b8d7b5a835d71dd1e9575a29f234fb30bb",
+  "app/adb_client.py": "7bec4dcedea277c0b625ad4f86cd649ad8870285b3a696ccab8fc6387c278d48",
   "app/app.py": "79aaec4bf98a8fd595c318fe001f5ee91fedf33d94486ef901ecc22ea6850fd1",
-  "app/bot.py": "f380a01e123cd9da66fab2857526e93f42a8e64bcac1e82105d03da7e06b40ed",
-  "app/config_default.json": "ad7e280577a33a443e8a97f922ed36145f8344c86b19bf48065baedfe6368a5a",
+  "app/bot.py": "d3c753dee00c49ba520d4223ca432e39051cb6762a770628e52aad7b05a40e5e",
+  "app/config_default.json": "69802e42b5c63f320b4ce67a8247b13f58d1e8f4929a83cb1b7ca7e89c8ff29c",
   "app/icon.ico": "36d9945bcdd8dac0be4478453874964d0a6d3253d900b5edc16a68f5042976ea",
   "app/icon.png": "bac4a67bef2ebea713cfd930d283230d8bb7281275591c0c9d517047c27e777d",
   "app/launcher.py": "33b929e6f096805cd67c74b5eca234e7e30d78a496db70ecd2877d05c8f9e3ee",
@@ -90,7 +88,7 @@
   "app/templates/tn_rewards.png": "9ad040001fb3947e909aca2cdc6d4e398d9202f78812abe2cef119ac999816be",
   "app/templates/tn_win.png": "8de256bc86052458c914eb7bd0bb5740b0731b2f417cd0f05612a7382bc767b0",
   "app/updater.py": "6d9cccbea3ed6edecd9e6e23c1720b1ce213358152e312c6a5380fe7d1b56c8e",
-  "app/version.py": "072a58e48e0f3bd068b1934da1dfd8e2e26e484f8b847daad88656a2b15d327a",
+  "app/version.py": "693df7def68d08abebf1f431fe6eef3f0f6cdd13fe720d4c9400d2b5ef521395",
   "app/vision.py": "602d6f6a5d896d171be0a585a5fc8425a6a2eddb46ec58f8b40ccdf84c1326d2",
   "requirements.txt": "bde984a7073014854a116de0a82ed437ed8ac9e9bd847ac189dbea70ae86cc43",
   "사용법.txt": "a19ffcfc0f37c2624c78e89c144edc93b034b47f2f445b8f0569998cbd8f3488"
