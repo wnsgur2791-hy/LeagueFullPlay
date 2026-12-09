@@ -13,6 +13,7 @@ from datetime import datetime
 
 import cv2
 
+from adb_client import AdbError
 from vision import Vision
 
 
@@ -161,7 +162,7 @@ class Brain:
             neutral_ok = False
             if self._ready("main_playball", now, 3.0):
                 taps.append(self._pt(info, "main_playball", (384, 1094)))
-                logs.append("리그 메인 → PLAY BALL")
+                logs.append("리그 메인 → PLAY BALL" if has("main_playball") else "리그 메인 → PLAY BALL/RESUME 자리 누름")
         elif has("hl_title") and has("hl_skip"):
             screen = "하이라이트 직접 플레이"
             self.kind = "highlight"
@@ -1177,6 +1178,20 @@ class Bot(threading.Thread):
         last_screen = None
         reason = "정지 버튼을 눌렀습니다."
         errors = 0
+        restarts = []           # LD플레이어를 재시작한 시각들
+        game_pkg = None
+        try:
+            pkg = self.adb.current_package()
+            if pkg and "com2us" in pkg:
+                game_pkg = pkg   # 나중에 LD플레이어를 재시작하면 이 앱을 다시 켬
+        except Exception:
+            pass
+        try:
+            idx, title = self.adb.find_ld_target()   # 멀티플레이어 중 몇 번째 LD플레이어인지 (연결이 멀쩡할 때 기억)
+            if title:
+                self.on_log(f"LD플레이어 '{title}'({idx}번)에 연결돼 있어요. (끊기면 이 창만 재시작해요)")
+        except Exception:
+            pass
         self.on_log("자동 진행을 시작합니다.")
         try:
             while not self._stop_evt.is_set():
@@ -1188,9 +1203,15 @@ class Bot(threading.Thread):
                     errors += 1
                     self.on_log(f"화면 캡처 오류({errors}/5): {e}")
                     if errors >= 5:
-                        reason = "ADB 연결이 계속 실패해서 멈췄습니다."
-                        break
-                    time.sleep(2)
+                        ok, why = self._restart_ld(restarts, game_pkg)
+                        if not ok:
+                            reason = why
+                            break
+                        game_pkg = game_pkg or why
+                        errors = 0
+                        last_known = time.time() + 180      # 게임이 켜지고 홈까지 오는 시간
+                        continue
+                    self._stop_evt.wait(2)
                     continue
                 self.last_frame = frame
                 try:
@@ -1225,14 +1246,17 @@ class Bot(threading.Thread):
                               f"(볼 소진·리그 종료·새 팝업일 수 있음) 화면 저장: {path}")
                     break
 
-                for pt in taps:
-                    if pt[0] == "swipe":
-                        x1, y1 = self.to_device(pt[1:3], sx, sy)
-                        x2, y2 = self.to_device(pt[3:5], sx, sy)
-                        self.adb.swipe(x1, y1, x2, y2)
-                        continue
-                    x, y = self.to_device(pt, sx, sy)
-                    self.adb.tap(x, y)
+                try:
+                    for pt in taps:
+                        if pt[0] == "swipe":
+                            x1, y1 = self.to_device(pt[1:3], sx, sy)
+                            x2, y2 = self.to_device(pt[3:5], sx, sy)
+                            self.adb.swipe(x1, y1, x2, y2)
+                            continue
+                        x, y = self.to_device(pt, sx, sy)
+                        self.adb.tap(x, y)
+                except AdbError as e:          # 누르다 끊기면 다음 캡처에서 재시도·재시작
+                    self.on_log(f"터치 오류: {e}")
 
                 if stop:
                     path = save_capture(frame, "멈춤")
@@ -1242,7 +1266,10 @@ class Bot(threading.Thread):
                 # 컷씬 스킵용 빈 곳 탭
                 if not taps and neutral and now - last_neutral >= cfg["neutral_tap_interval_sec"]:
                     x, y = self.to_device(neutral, sx, sy)
-                    self.adb.tap(x, y)
+                    try:
+                        self.adb.tap(x, y)
+                    except AdbError as e:
+                        self.on_log(f"터치 오류: {e}")
                     last_neutral = time.time()
 
                 elapsed = time.time() - loop_start
@@ -1254,6 +1281,36 @@ class Bot(threading.Thread):
         self.on_stop(reason)
 
 
+def _restart_ld_impl(self, restarts, game_pkg):
+    """ADB가 계속 끊기면 LD플레이어를 껐다 켜고 컴프야를 다시 실행. (성공?, 실패 사유 또는 앱 이름)"""
+    cfg = self.cfg
+    if not cfg.get("auto_restart_ld", True):
+        return False, "ADB 연결이 계속 실패해서 멈췄습니다."
+    if cfg.get("mode") == "tournament":
+        return False, "ADB 연결이 계속 실패해서 멈췄습니다. (토너먼트는 자동 재시작을 하지 않아요)"
+    now = time.time()
+    restarts[:] = [t for t in restarts if now - t < 3600]
+    if len(restarts) >= 3:
+        return False, ("LD플레이어를 1시간에 3번 재시작해도 계속 끊겨서 멈췄어요. "
+                       "[신고·건의]로 알려 주세요.")
+    restarts.append(now)
+    self.on_log(f"ADB 연결이 계속 끊겨서 LD플레이어를 재시작해요 (1시간 안에 {len(restarts)}번째)")
+    if not self.adb.restart_ld(self.on_log, self._stop_evt):
+        if self._stop_evt.is_set():
+            return False, "정지 버튼을 눌렀습니다."
+        return False, "LD플레이어를 다시 켜지 못해서 멈췄어요. [신고·건의]로 알려 주세요."
+    try:
+        pkg = game_pkg or self.adb.find_game_package()
+        if not pkg:
+            return False, "LD플레이어는 켰는데 컴프야 앱을 찾지 못해서 멈췄어요. [신고·건의]로 알려 주세요."
+        self.on_log("컴프야를 실행해요 → 홈 화면이 뜨면 하던 것을 이어서 해요")
+        self.adb.launch_app(pkg)
+    except Exception as e:
+        return False, f"컴프야를 다시 실행하지 못해서 멈췄어요: {e}"
+    self._stop_evt.wait(20)
+    return True, pkg
+
+
 def save_capture(frame, tag="화면"):
     os.makedirs("captures", exist_ok=True)
     path = os.path.join("captures", f"{tag}_{datetime.now():%Y%m%d_%H%M%S}.png")
@@ -1261,3 +1318,6 @@ def save_capture(frame, tag="화면"):
     if ok:
         buf.tofile(path)
     return path
+
+
+Bot._restart_ld = _restart_ld_impl

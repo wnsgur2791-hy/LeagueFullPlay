@@ -62,5 +62,6 @@
     "tournament": 0,
     "homerun": 0,
     "special": 0
-  }
+  },
+  "auto_restart_ld": true
 }

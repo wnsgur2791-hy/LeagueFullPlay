@@ -21,3 +21,4 @@
 - 홈에서 시작(v1.8.4~): make_brain 이 리그/랭챌/홈런/스페셜 단독 모드를 HwBrain(cfg, single=(key, 서브브레인))으로 감쌈 → run 단계로 바로 시작, 홈 화면 3초 보이면 그 모드로 들어감. 서브가 멈추면 그대로 멈춤. 토너먼트는 감싸지 않음.
 - v1.8.5: nav_back 은 meta "white": true → 흰 글자만 비교(vision.white_mask, 팀 테마마다 뒤로가기 줄 색이 달라서). 진행 중 모드 선택 화면(nav_mode)이 보이면 그 모드 카드로 감.
 - 개발자 답장·공지: 저장소 루트 messages.json {messages:[{id,to(8자리 답장ID|all),date,text}]}. 보내기 = `python tools/reply.py <ID|all> "말"` (commit+push). 매크로는 켤 때 12초 뒤·10분마다 읽어서 창으로 보여주고 cfg seen_msgs 에 기록. 처음 읽을 때 예전 all 공지는 건너뜀. 신고 글에 '답장 ID' 줄 포함.
+- LD플레이어 자동 재시작(v1.9.0~): Bot.run 에서 화면 캡처 5번 연속 실패 → Bot._restart_ld: adb_client.restart_ld (adb.exe 옆 ldconsole.exe/dnconsole.exe quit→안 꺼지면 list2 pid taskkill→launch→boot_completed) → 컴프야 패키지(시작 때 current_package, 없으면 pm list 의 com2us) monkey 실행 → 홈부터 HwBrain 이 이어감. 시작할 때 find_ld_target 으로 멀티플레이어 몇 번째/이름 기억(포트 계산, 켜진 게 하나면 그것). 1시간 3번 넘으면 멈춤. 토너먼트 제외. cfg auto_restart_ld. 리그 메인 PLAY BALL 자리를 RESUME 이어도 누름(템플릿 없으면 고정 좌표).

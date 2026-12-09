@@ -3,6 +3,7 @@ import os
 import shutil
 import struct
 import subprocess
+import time
 
 import cv2
 import numpy as np
@@ -101,6 +102,135 @@ class Adb:
 
     def tap(self, x, y):
         self._run(["shell", "input", "tap", str(int(x)), str(int(y))], timeout=10)
+
+    # ---------- LD플레이어 재시작 (ADB가 계속 끊길 때) ----------
+    def ld_console(self):
+        """adb.exe 옆의 ldconsole.exe (LD플레이어 조종 프로그램)"""
+        d = os.path.dirname(os.path.abspath(self.adb))
+        for name in ("ldconsole.exe", "dnconsole.exe"):
+            p = os.path.join(d, name)
+            if os.path.isfile(p):
+                return p
+        return None
+
+    def ld_index(self):
+        """연결된 기기 이름 → 몇 번째 LD플레이어인지 (emulator-5554 / 127.0.0.1:5555 → 0)"""
+        s = self.serial or ""
+        try:
+            if s.startswith("emulator-"):
+                return max(0, (int(s.split("-")[1]) - 5554) // 2)
+            if ":" in s:
+                return max(0, (int(s.rsplit(":", 1)[1]) - 5555) // 2)
+        except ValueError:
+            pass
+        return 0
+
+    def _ld(self, args, timeout=40):
+        con = self.ld_console()
+        if not con:
+            return ""
+        try:
+            r = subprocess.run([con] + args, capture_output=True, timeout=timeout, creationflags=CREATE_NO_WINDOW)
+            raw = r.stdout
+            for enc in ("utf-8", "cp949"):
+                try:
+                    return raw.decode(enc)
+                except UnicodeDecodeError:
+                    pass
+            return raw.decode("utf-8", "ignore")
+        except Exception as e:
+            return f"(실패: {e})"
+
+    def ld_instances(self):
+        """ldconsole list2 → [{index, title, running, pid, vbox_pid}]"""
+        rows = []
+        for line in self._ld(["list2"], timeout=20).splitlines():
+            p = [x.strip() for x in line.split(",")]
+            if len(p) >= 7 and p[0].isdigit():
+                rows.append({"index": int(p[0]), "title": p[1], "running": p[4] == "1",
+                             "pid": p[5], "vbox_pid": p[6]})
+        return rows
+
+    def find_ld_target(self):
+        """지금 연결된 LD플레이어가 몇 번째(멀티플레이어 목록 기준)이고 이름이 뭔지. 연결이 멀쩡할 때 미리 기억"""
+        idx = self.ld_index()
+        rows = self.ld_instances()
+        running = [r for r in rows if r["running"]]
+        pick = next((r for r in running if r["index"] == idx), None)
+        if pick is None and len(running) == 1:
+            pick = running[0]                     # 켜진 게 하나뿐이면 그것
+        if pick is None:
+            pick = next((r for r in rows if r["index"] == idx), None)
+        self.ld_target = (pick["index"], pick["title"]) if pick else (idx, "")
+        return self.ld_target
+
+    def current_package(self):
+        """지금 화면에 떠 있는 앱의 패키지 이름"""
+        import re
+        out = self._run(["shell", "dumpsys", "window"], timeout=15)
+        for line in out.splitlines():
+            if "mCurrentFocus" in line or "mFocusedApp" in line:
+                m = re.search(r"([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)/", line)
+                if m:
+                    return m.group(1)
+        return None
+
+    def find_game_package(self):
+        """설치된 앱 중 컴프야(컴투스 야구) 패키지 찾기"""
+        out = self._run(["shell", "pm", "list", "packages"], timeout=20)
+        pkgs = [l.split(":", 1)[1].strip() for l in out.splitlines() if l.startswith("package:")]
+        cands = [p for p in pkgs if "com2us" in p and "baseball" in p] or [p for p in pkgs if "com2us" in p]
+        return cands[0] if cands else None
+
+    def launch_app(self, pkg):
+        self._run(["shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1"], timeout=30)
+
+    def restart_ld(self, log, stop_evt, boot_timeout=300):
+        """LD플레이어를 껐다 켜고 안드로이드가 다 켜질 때까지 기다림. 성공하면 True"""
+        if not self.ld_console():
+            log("LD플레이어 조종 프로그램(ldconsole.exe)을 adb.exe 옆에서 못 찾았어요.")
+            return False
+        idx, title = getattr(self, "ld_target", None) or (self.ld_index(), "")
+        name = f"'{title}'({idx}번)" if title else f"{idx}번"
+        i = str(idx)
+
+        log(f"LD플레이어 {name}을 끄는 중...")
+        self._ld(["quit", "--index", i])
+        for _ in range(15):                       # 꺼질 때까지 최대 30초
+            if stop_evt.wait(2):
+                return False
+            row = next((r for r in self.ld_instances() if r["index"] == idx), None)
+            if row is None or not row["running"]:
+                break
+        else:
+            # 굳어서 안 꺼지면 그 LD플레이어 프로세스만 강제로 끔
+            row = next((r for r in self.ld_instances() if r["index"] == idx), None)
+            if row:
+                for pid in (row["pid"], row["vbox_pid"]):
+                    if pid.isdigit() and pid not in ("0",):
+                        subprocess.run(["taskkill", "/F", "/PID", pid], capture_output=True,
+                                       creationflags=CREATE_NO_WINDOW)
+            log("LD플레이어가 응답이 없어서 강제로 껐어요.")
+        if stop_evt.wait(5):
+            return False
+        log(f"LD플레이어 {name}을 켜는 중...")
+        self._ld(["launch", "--index", i])
+        deadline = time.time() + boot_timeout
+        while time.time() < deadline:
+            if stop_evt.wait(5):
+                return False
+            try:
+                self._run(["start-server"], timeout=20)
+                if self.serial and ":" in self.serial:
+                    self._run(["connect", self.serial], timeout=10)
+                if self._run(["shell", "getprop", "sys.boot_completed"], timeout=10).strip() == "1":
+                    log("LD플레이어가 켜졌어요.")
+                    stop_evt.wait(8)
+                    return True
+            except Exception:
+                pass
+        log("LD플레이어가 5분 안에 켜지지 않았어요.")
+        return False
 
     def swipe(self, x1, y1, x2, y2, ms=800):
         self._run(["shell", "input", "swipe", str(int(x1)), str(int(y1)), str(int(x2)), str(int(y2)), str(int(ms))],
