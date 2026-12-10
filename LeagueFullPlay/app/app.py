@@ -521,20 +521,34 @@ class App:
             return
         seen = list(self.cfg.get("seen_msgs") or [])
         first = not self.cfg.get("msgs_init")
+        counts = dict(self.cfg.get("notice_counts") or {})
+        shown_now = getattr(self, "notices_shown", set())
         new = []
         for m in msgs:
             mid, to = str(m.get("id", "")), str(m.get("to", "all"))
+            repeat = int(m.get("repeat", 0) or 0)
+            if mid and to == "all" and repeat > 0:
+                # 공지사항: 처음 켠 사람도 포함, 켤 때마다 한 번씩 정해진 횟수까지
+                n = counts.get(mid, 1 if mid in seen else 0)
+                if n < repeat and mid not in shown_now:
+                    counts[mid] = n + 1
+                    shown_now.add(mid)
+                    new.append(dict(m, _notice=f"{n + 1}/{repeat}"))
+                continue
             if not mid or mid in seen or to not in ("all", uid):
                 continue
             seen.append(mid)
             if first and to == "all":
                 continue                      # 처음 켠 사람에게 예전 공지까지 보여주지 않음
             new.append(m)
+        self.notices_shown = shown_now
         self.cfg["seen_msgs"] = seen[-300:]
+        self.cfg["notice_counts"] = {k: v for k, v in counts.items() if any(str(m.get("id")) == k for m in msgs)}
         self.cfg["msgs_init"] = True
         save_config(self.cfg)
         for m in new:
-            title = "📨 개발자 답장" if m.get("to") != "all" else "📢 공지"
+            title = ("📢 공지사항" if m.get("_notice") else
+                     "📨 개발자 답장" if m.get("to") != "all" else "📢 공지")
             text = str(m.get("text", "")).strip()
             self.log(f"{title}: {text}")
             messagebox.showinfo(title, text, parent=self.root)
