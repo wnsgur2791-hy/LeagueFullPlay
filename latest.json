@@ -1,15 +1,17 @@
 {
- "version": "1.9.0",
- "ref": "19c14ca79f77176eaec76ef92a7eac4f38669688",
+ "version": "1.9.1",
+ "ref": "6e28cbaf832e48720dded7d61e18a8318e65534b",
  "prog_dir": "LeagueFullPlay",
  "notes": [
-  "ADB가 계속 끊기면 LD플레이어(쓰던 그 창만)를 자동으로 껐다 켜고 컴프야를 실행해서 홈부터 이어서 진행 (1시간에 3번 넘게 필요하면 멈춤)"
+  "ADB·LD플레이어가 덜 굳게: 화면을 1초마다(기다리는 화면은 2초마다) 찍도록 줄임. 빈 곳 누르기 간격은 그대로",
+  "연결할 때 안드로이드 화면 잠금이 걸려 있으면 끄는 방법 안내",
+  "LD플레이어 재시작 뒤 LD 광고창 닫기, 화면 잠금이 있으면 안내하고 멈춤"
  ],
  "files": {
-  "app/adb_client.py": "7bec4dcedea277c0b625ad4f86cd649ad8870285b3a696ccab8fc6387c278d48",
-  "app/app.py": "79aaec4bf98a8fd595c318fe001f5ee91fedf33d94486ef901ecc22ea6850fd1",
-  "app/bot.py": "d3c753dee00c49ba520d4223ca432e39051cb6762a770628e52aad7b05a40e5e",
-  "app/config_default.json": "69802e42b5c63f320b4ce67a8247b13f58d1e8f4929a83cb1b7ca7e89c8ff29c",
+  "app/adb_client.py": "5a67f61fa5427030f3bf2c39d3516c319af29fde7f6bd08539045085d98e45c2",
+  "app/app.py": "5766e0baaade558f9a17e95cc0ea38e344f3826e16412db24d59744935f6cb99",
+  "app/bot.py": "d991bac585b1c82e53076e53e573370af4d8a827e1e5cfee4c91411e6406ef11",
+  "app/config_default.json": "20b5f2223a360947c9cd3ab5c9ad48efd363a25fd42357021f259972b1a336ab",
   "app/icon.ico": "36d9945bcdd8dac0be4478453874964d0a6d3253d900b5edc16a68f5042976ea",
   "app/icon.png": "bac4a67bef2ebea713cfd930d283230d8bb7281275591c0c9d517047c27e777d",
   "app/launcher.py": "33b929e6f096805cd67c74b5eca234e7e30d78a496db70ecd2877d05c8f9e3ee",
@@ -88,7 +90,7 @@
   "app/templates/tn_rewards.png": "9ad040001fb3947e909aca2cdc6d4e398d9202f78812abe2cef119ac999816be",
   "app/templates/tn_win.png": "8de256bc86052458c914eb7bd0bb5740b0731b2f417cd0f05612a7382bc767b0",
   "app/updater.py": "6d9cccbea3ed6edecd9e6e23c1720b1ce213358152e312c6a5380fe7d1b56c8e",
-  "app/version.py": "693df7def68d08abebf1f431fe6eef3f0f6cdd13fe720d4c9400d2b5ef521395",
+  "app/version.py": "fd4d74e39bb1466ba9a07ca9d16822f5e7f93572f4c460e969bb07240478f16a",
   "app/vision.py": "602d6f6a5d896d171be0a585a5fc8425a6a2eddb46ec58f8b40ccdf84c1326d2",
   "requirements.txt": "bde984a7073014854a116de0a82ed437ed8ac9e9bd847ac189dbea70ae86cc43",
   "사용법.txt": "a19ffcfc0f37c2624c78e89c144edc93b034b47f2f445b8f0569998cbd8f3488"
