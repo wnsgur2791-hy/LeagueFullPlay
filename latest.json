@@ -1,13 +1,13 @@
 {
- "version": "1.9.2",
- "ref": "837ef94862bb79ef69467aad013586deac25bdd0",
+ "version": "1.9.3",
+ "ref": "6f756f55cbfcc4d937bf87120c33adbcb485e85a",
  "prog_dir": "LeagueFullPlay",
  "notes": [
-  "공지사항: 처음 켠 사람을 포함해 모두에게 켤 때마다 한 번씩 정해진 횟수만큼 보여줌"
+  "공지사항 창에 '다시 보지 않기' 체크 칸 추가 (체크하면 그 공지는 다시 안 뜸)"
  ],
  "files": {
   "app/adb_client.py": "5a67f61fa5427030f3bf2c39d3516c319af29fde7f6bd08539045085d98e45c2",
-  "app/app.py": "dac3e1a449c16a854bcebab954163de2de9a3d25ca8c731339016ae8fd26731d",
+  "app/app.py": "85d5ce38ffe57144b48f26a1ced79b51a5fe1b48215737dcc96d6ca47678e0ff",
   "app/bot.py": "d991bac585b1c82e53076e53e573370af4d8a827e1e5cfee4c91411e6406ef11",
   "app/config_default.json": "20b5f2223a360947c9cd3ab5c9ad48efd363a25fd42357021f259972b1a336ab",
   "app/icon.ico": "36d9945bcdd8dac0be4478453874964d0a6d3253d900b5edc16a68f5042976ea",
@@ -88,7 +88,7 @@
   "app/templates/tn_rewards.png": "9ad040001fb3947e909aca2cdc6d4e398d9202f78812abe2cef119ac999816be",
   "app/templates/tn_win.png": "8de256bc86052458c914eb7bd0bb5740b0731b2f417cd0f05612a7382bc767b0",
   "app/updater.py": "6d9cccbea3ed6edecd9e6e23c1720b1ce213358152e312c6a5380fe7d1b56c8e",
-  "app/version.py": "f9d185d33c76d990409c6dbcf7d5f20f60ed5b5e315c0b52cd8da607354d448a",
+  "app/version.py": "76b63d7316e16f2bc9eba1a5768f2787dc805a9920df4a04b4fd9b44bcda679f",
   "app/vision.py": "602d6f6a5d896d171be0a585a5fc8425a6a2eddb46ec58f8b40ccdf84c1326d2",
   "requirements.txt": "bde984a7073014854a116de0a82ed437ed8ac9e9bd847ac189dbea70ae86cc43",
   "사용법.txt": "a19ffcfc0f37c2624c78e89c144edc93b034b47f2f445b8f0569998cbd8f3488"
