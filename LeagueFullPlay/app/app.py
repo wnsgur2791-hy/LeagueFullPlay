@@ -551,7 +551,37 @@ class App:
                      "📨 개발자 답장" if m.get("to") != "all" else "📢 공지")
             text = str(m.get("text", "")).strip()
             self.log(f"{title}: {text}")
-            messagebox.showinfo(title, text, parent=self.root)
+            if m.get("_notice"):
+                if self.show_notice(title, text):          # '다시 보지 않기' 체크 → 확인한 걸로 보고 그만 띄움
+                    self.cfg.setdefault("notice_counts", {})[str(m["id"])] = int(m.get("repeat", 1))
+                    save_config(self.cfg)
+            else:
+                messagebox.showinfo(title, text, parent=self.root)
+
+    def show_notice(self, title, text):
+        """공지사항 창 ([다시 보지 않기] 체크 칸 + [확인]). 체크했으면 True"""
+        win = tk.Toplevel(self.root)
+        win.title(title)
+        win.transient(self.root)
+        win.resizable(False, False)
+        ttk.Label(win, text=text, justify="left", wraplength=420).pack(padx=20, pady=(18, 12), anchor="w")
+        dont = tk.BooleanVar(value=False)
+        bottom = ttk.Frame(win)
+        bottom.pack(fill="x", padx=16, pady=(0, 14))
+        ttk.Checkbutton(bottom, text="다시 보지 않기", variable=dont).pack(side="left")
+        ttk.Button(bottom, text="확인", command=win.destroy).pack(side="right")
+        win.protocol("WM_DELETE_WINDOW", win.destroy)
+        try:
+            win.grab_set()
+        except tk.TclError:
+            pass
+        win.update_idletasks()
+        x = self.root.winfo_rootx() + max(0, (self.root.winfo_width() - win.winfo_width()) // 2)
+        y = self.root.winfo_rooty() + 120
+        win.geometry(f"+{x}+{y}")
+        win.focus_set()
+        self.root.wait_window(win)
+        return bool(dont.get())
 
     # ---------- 바탕화면 바로가기 ----------
     def make_shortcut(self):

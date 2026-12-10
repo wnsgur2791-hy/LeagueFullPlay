@@ -24,3 +24,4 @@
 - LD플레이어 자동 재시작(v1.9.0~): Bot.run 에서 화면 캡처 5번 연속 실패 → Bot._restart_ld: adb_client.restart_ld (adb.exe 옆 ldconsole.exe/dnconsole.exe quit→안 꺼지면 list2 pid taskkill→launch→boot_completed) → 컴프야 패키지(시작 때 current_package, 없으면 pm list 의 com2us) monkey 실행 → 홈부터 HwBrain 이 이어감. 시작할 때 find_ld_target 으로 멀티플레이어 몇 번째/이름 기억(포트 계산, 켜진 게 하나면 그것). 1시간 3번 넘으면 멈춤. 토너먼트 제외. cfg auto_restart_ld. 리그 메인 PLAY BALL 자리를 RESUME 이어도 누름(템플릿 없으면 고정 좌표).
 - v1.9.1: 화면 찍기 간격 loop_interval_sec 1.0(풀플레이 포함), 기다리는 화면(SLOW_SCREENS: '진행 중','하이라이트 진행','로딩','(기다림)')은 slow_interval_sec 2.0. 빈 곳 탭은 기다리는 사이에도 neutral_tap_interval_sec(0.7)로 계속. 연결 때 adb `locksettings verify`로 안드로이드 화면 잠금 확인 → 걸려 있으면 끄라는 안내 창(LOCK_GUIDE). LD 재시작 뒤 뒤로가기 2번(LD 광고)+MENU, 잠금 있으면 안내하고 멈춤.
 - 공지사항(v1.9.2~): messages.json 항목에 "repeat": N 이면 처음 켠 사람 포함 모두에게 켤 때마다 1번씩 N번까지 (cfg notice_counts). 보내기 = `python tools/reply.py --notice 3 "말"`.
+- v1.9.3: 공지사항 창에 [다시 보지 않기] 체크 (App.show_notice) → 체크하면 notice_counts 를 repeat 로 채워 더 안 띄움.
