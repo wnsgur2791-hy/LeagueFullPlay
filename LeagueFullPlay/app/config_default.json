@@ -3,7 +3,7 @@
   "serial": "",
   "max_games": 0,
   "mode": "full",
-  "loop_interval_sec": 0.35,
+  "loop_interval_sec": 1.0,
   "neutral_tap_interval_sec": 0.7,
   "neutral_tap_point": [
     46,
@@ -63,5 +63,6 @@
     "homerun": 0,
     "special": 0
   },
-  "auto_restart_ld": true
+  "auto_restart_ld": true,
+  "slow_interval_sec": 2.0
 }

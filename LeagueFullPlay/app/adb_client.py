@@ -164,6 +164,29 @@ class Adb:
         self.ld_target = (pick["index"], pick["title"]) if pick else (idx, "")
         return self.ld_target
 
+    def screen_lock_set(self):
+        """안드로이드 화면 잠금(비밀번호·PIN·패턴)이 걸려 있으면 True, 없으면 False, 모르면 None"""
+        cmd = [self.adb] + (["-s", self.serial] if self.serial else []) + ["shell", "locksettings", "verify"]
+        try:
+            r = subprocess.run(cmd, capture_output=True, timeout=15, creationflags=CREATE_NO_WINDOW)
+        except Exception:
+            return None
+        out = (r.stdout + r.stderr).decode("utf-8", "ignore").lower()
+        if "verified successfully" in out:
+            return False
+        if "didn't match" in out or "doesn't match" in out or "old password" in out or "pattern" in out:
+            return True
+        return None
+
+    def after_boot_cleanup(self):
+        """LD플레이어를 켠 직후: LD 광고창 닫기(뒤로가기 2번), 밀어서 잠금 풀기"""
+        for key in ("4", "4", "82"):
+            try:
+                self._run(["shell", "input", "keyevent", key], timeout=10)
+            except Exception:
+                pass
+            time.sleep(1)
+
     def current_package(self):
         """지금 화면에 떠 있는 앱의 패키지 이름"""
         import re

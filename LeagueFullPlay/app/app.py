@@ -911,6 +911,14 @@ class App:
                 kind, data = self.q.get_nowait()
                 if kind == "log":
                     self.log(data)
+                elif kind == "lock":
+                    if data:
+                        from bot import LOCK_GUIDE
+                        msg = ("LD플레이어에 안드로이드 화면 잠금(비밀번호)이 걸려 있어요.\n"
+                               "LD플레이어가 굳어서 매크로가 자동으로 재시작하면, 잠금 화면에서 막혀 이어서 할 수 없어요.\n\n"
+                               "끄는 방법: " + LOCK_GUIDE)
+                        self.log("⚠ " + msg.replace("\n", " "))
+                        messagebox.showwarning("화면 잠금을 꺼 주세요", msg, parent=self.root)
                 elif kind == "messages":
                     self.on_messages(data)
                 elif kind == "user_counted":
@@ -972,6 +980,9 @@ class App:
         w, h = adb.size
         self.conn_var.set(f"{serial}  ({w}x{h})")
         self.log(f"연결됨: {serial}, 화면 {w}x{h}, adb: {adb.adb}")
+        if not getattr(self, "lock_checked", False):
+            self.lock_checked = True
+            threading.Thread(target=lambda: self.q.put(("lock", adb.screen_lock_set())), daemon=True).start()
         if len(devices) > 1:
             self.log(f"기기가 여러 개입니다 {devices}. 다른 기기를 쓰려면 config.json의 serial에 적어주세요.")
         if w > h:

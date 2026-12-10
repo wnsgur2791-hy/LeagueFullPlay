@@ -1272,10 +1272,24 @@ class Bot(threading.Thread):
                         self.on_log(f"터치 오류: {e}")
                     last_neutral = time.time()
 
-                elapsed = time.time() - loop_start
-                wait = cfg["loop_interval_sec"] - elapsed
-                if wait > 0:
-                    self._stop_evt.wait(wait)
+                # 다음 화면을 찍을 때까지 기다림: 기다리는 화면이면 천천히(2초), 아니면 1초.
+                # 빈 곳 탭은 기다리는 동안에도 원래 간격(0.7초)대로 계속
+                slow = any(k in screen for k in SLOW_SCREENS)
+                interval = cfg.get("slow_interval_sec", 2.0) if slow else cfg["loop_interval_sec"]
+                keep_tapping = (not taps) and neutral and not stop
+                while not self._stop_evt.is_set():
+                    left = interval - (time.time() - loop_start)
+                    if left <= 0:
+                        break
+                    if keep_tapping and time.time() - last_neutral >= cfg["neutral_tap_interval_sec"]:
+                        try:
+                            self.adb.tap(*self.to_device(neutral, sx, sy))
+                        except AdbError:
+                            keep_tapping = False
+                        last_neutral = time.time()
+                        continue
+                    nxt = cfg["neutral_tap_interval_sec"] - (time.time() - last_neutral) if keep_tapping else left
+                    self._stop_evt.wait(max(0.05, min(left, nxt)))
         except Exception as e:
             reason = f"오류로 멈췄습니다: {e}"
         self.on_stop(reason)
@@ -1299,6 +1313,9 @@ def _restart_ld_impl(self, restarts, game_pkg):
         if self._stop_evt.is_set():
             return False, "정지 버튼을 눌렀습니다."
         return False, "LD플레이어를 다시 켜지 못해서 멈췄어요. [신고·건의]로 알려 주세요."
+    self.adb.after_boot_cleanup()
+    if self.adb.screen_lock_set():
+        return False, ("LD플레이어는 다시 켰는데 안드로이드 화면 잠금(비밀번호) 때문에 이어서 할 수 없어요. " + LOCK_GUIDE)
     try:
         pkg = game_pkg or self.adb.find_game_package()
         if not pkg:
@@ -1309,6 +1326,12 @@ def _restart_ld_impl(self, restarts, game_pkg):
         return False, f"컴프야를 다시 실행하지 못해서 멈췄어요: {e}"
     self._stop_evt.wait(20)
     return True, pkg
+
+
+LOCK_GUIDE = ("LD플레이어 안의 [설정] 앱 → [보안] → [화면 잠금] → 지금 비밀번호 입력 → [없음]으로 바꿔 주세요.")
+
+# 기다리기만 하는 화면 (화면을 천천히 찍어서 ADB·LD플레이어 부담을 줄임)
+SLOW_SCREENS = ("진행 중", "하이라이트 진행", "로딩", "(기다림)")
 
 
 def save_capture(frame, tag="화면"):
