@@ -321,7 +321,8 @@ class App:
         r = ttk.Frame(f)
         r.pack(fill="x", padx=6, pady=3)
         ttk.Label(r, text="방식", width=11).pack(side="left")
-        self.league_style_var = tk.StringVar(value="highlight" if self.cfg.get("mode") == "highlight" else "full")
+        self.league_style_var = tk.StringVar(value=self.cfg.get("league_style") or
+                                             ("highlight" if self.cfg.get("mode") == "highlight" else "full"))
         for text, val in (("풀플레이", "full"), ("하이라이트", "highlight")):
             ttk.Radiobutton(r, text=text, value=val, variable=self.league_style_var,
                             command=self.change_mode).pack(side="left", padx=6)
@@ -466,6 +467,18 @@ class App:
                 cb.pack(side="left", padx=4)
                 cb.bind("<<ComboboxSelected>>", lambda e: self.change_hw())
             self.hw_vars[key] = (on, n)
+        aff = ttk.LabelFrame(parent, text="숙제가 끝나면 이어서 돌리기 (매크로 탭의 설정·최대 횟수 그대로)")
+        aff.pack(fill="x", padx=8, pady=4)
+        after = self.cfg.get("hw_after") or {}
+        r = ttk.Frame(aff)
+        r.pack(fill="x", padx=6, pady=4)
+        self.after_vars = {}
+        for key, label in (("league", "리그"), ("hr", "홈런레이스")):
+            v = tk.BooleanVar(value=bool(after.get(key)))
+            ttk.Checkbutton(r, text=label, variable=v, command=self.change_hw).pack(side="left", padx=(0, 14))
+            self.after_vars[key] = v
+        ttk.Label(r, text="(둘 다 고르면 리그 → 홈런레이스. 리그 최대 경기가 0(무제한)이면 홈런레이스까지 안 가요)",
+                  foreground="#666666").pack(side="left")
         ttk.Label(parent, foreground="#666666", text=(
             "랭챌은 갱신을 다 쓰거나 자정이 되면 정상으로 끝난 걸로 보고 다음으로 넘어가요. "
             "다른 이유로 멈추면 숙제 전체가 멈춰요."), wraplength=600, justify="left").pack(anchor="w", padx=12, pady=(4, 10))
@@ -857,6 +870,12 @@ class App:
                 d = hw.get(key) or {}
                 if d.get("on"):
                     parts.append(name if key == "rc" else f"{name} {d.get('n', 0)}경기")
+            after = self.cfg.get("hw_after") or {}
+            maxes = self.cfg.get("max_by") or {}
+            for key, mk, name in (("league", "league", "리그"), ("hr", "homerun", "홈런레이스")):
+                if after.get(key):
+                    n = maxes.get(mk, 0)
+                    parts.append(f"{name}(이어서) {n}경기" if n else f"{name}(이어서) 무제한")
             return "숙제: " + (" → ".join(parts) or "(체크한 것 없음)")
         return {"full": "리그 풀플레이", "highlight": "리그 하이라이트", "tournament": "토너먼트 이벤트",
                 "rc_point": "랭챌 포갱", "rc_star": "랭챌 스갱", "homerun": "홈런레이스",
@@ -864,6 +883,7 @@ class App:
 
     def change_mode(self):
         self.cfg["mode"] = self.current_mode()
+        self.cfg["league_style"] = self.league_style_var.get()
         save_config(self.cfg)
         self.update_today_label()
         self.log(f"선택: {self.mode_name()} ({MACRO_HINT[self.macro_var.get()]})")
@@ -880,6 +900,8 @@ class App:
             hw[key] = d
         hw["league"]["style"] = "highlight" if self.hw_style_var.get() == "하이라이트" else "full"
         self.cfg["hw"] = hw
+        if hasattr(self, "after_vars"):
+            self.cfg["hw_after"] = {k: bool(v.get()) for k, v in self.after_vars.items()}
         save_config(self.cfg)
 
     def change_season(self):
@@ -1046,7 +1068,9 @@ class App:
         self.cfg["max_games"] = self.cfg["max_by"].get(self.macro_var.get(), 0)
         if special_mode == "homework":
             self.change_hw()
-            if not any(d.get("on") for d in self.cfg["hw"].values()):
+            self.cfg["league_style"] = self.league_style_var.get()
+            if not any(d.get("on") for d in self.cfg["hw"].values()) and \
+                    not any((self.cfg.get("hw_after") or {}).values()):
                 messagebox.showinfo("숙제", "숙제 칸에서 할 것을 하나 이상 체크해 주세요.")
                 return
         save_config(self.cfg)

@@ -910,6 +910,16 @@ class HwBrain:
             self.tasks = [(key, dict(HW_ORDER)[key])]
         else:
             self.tasks = [(k, name) for k, name in HW_ORDER if (hw.get(k) or {}).get("on")]
+        # 숙제가 끝난 뒤 이어서 돌릴 매크로 (매크로 탭의 설정·최대 횟수 그대로)
+        self.task_opts = {}
+        after = cfg.get("hw_after") or {}
+        maxes = cfg.get("max_by") or {}
+        if not self.single:
+            for k, mk, name in (("league", "league", "리그"), ("hr", "homerun", "홈런레이스")):
+                if after.get(k):
+                    self.task_opts[len(self.tasks)] = {"n": int(maxes.get(mk, 0) or 0),
+                                                       "style": cfg.get("league_style") or "full"}
+                    self.tasks.append((k, f"{name}(이어서)"))
         self.idx = 0
         self.phase = "goto"
         self.sub = None
@@ -923,7 +933,7 @@ class HwBrain:
         self.entered, self.entered_until = None, 0.0   # 방금 모드 카드를 누른 모드
         if self.single:
             # 바로 그 모드로 시작 (로비·경기 중이면 그대로, 홈 화면이 3초 보이면 들어감)
-            self.sub, self.sub_key, self.phase = single[1], single[0], "run"
+            self.sub, self.sub_key, self.phase = single[1], 0, "run"
 
     _ready = Brain._ready
 
@@ -944,7 +954,7 @@ class HwBrain:
             elif i > self.idx:
                 parts.append(f"{name} 대기")
             else:
-                n = (hw.get(key) or {}).get("n", 0)
+                n = (self.task_opts.get(i) or {}).get("n", (hw.get(key) or {}).get("n", 0))
                 done = self.sub.games_done if self.sub else 0
                 if self.phase == "leave":
                     parts.append(f"{name} ✔ (홈으로 나가는 중)")
@@ -953,7 +963,7 @@ class HwBrain:
                 elif key == "rc":
                     parts.append(f"{name} 진행 중 (연속 경기 {done}번)")
                 else:
-                    parts.append(f"{name} 진행 중 ({done}/{n})")
+                    parts.append(f"{name} 진행 중 ({done}/{n if n else '무제한'})")
         return "숙제: " + " → ".join(parts)
 
     @property
@@ -971,8 +981,11 @@ class HwBrain:
     def _make_sub(self, key):
         hw = self.cfg.get("hw") or {}
         n = int((hw.get(key) or {}).get("n", 0) or 0)
+        opts = self.task_opts.get(self.idx)
+        if opts:
+            n = opts["n"]
         if key == "league":
-            mode = (hw.get("league") or {}).get("style") or "full"
+            mode = (opts or {}).get("style") or (hw.get("league") or {}).get("style") or "full"
             return Brain(dict(self.cfg, mode=mode, max_games=n))
         if key == "rc":
             return RcBrain(dict(self.cfg, mode="rc_custom", max_games=0))
@@ -1052,9 +1065,9 @@ class HwBrain:
             if not has("nav_back"):
                 self.back_seen = None
             if self._in_lobby(key, has, info, self.entered == key and now < self.entered_until):
-                if self.sub is None or self.sub_key != key:
+                if self.sub is None or self.sub_key != self.idx:
                     self.sub = self._make_sub(key)
-                    self.sub_key = key
+                    self.sub_key = self.idx
                     logs.append(f"{tag}시작")
                 else:
                     logs.append(f"{tag}다시 시작 (하던 것 이어서)")
