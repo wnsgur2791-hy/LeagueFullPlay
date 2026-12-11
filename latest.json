@@ -1,14 +1,14 @@
 {
- "version": "1.9.3",
- "ref": "6f756f55cbfcc4d937bf87120c33adbcb485e85a",
+ "version": "1.9.4",
+ "ref": "0f73aa8a920b57905526bc4211f47380b282ef2a",
  "prog_dir": "LeagueFullPlay",
  "notes": [
-  "공지사항 창에 '다시 보지 않기' 체크 칸 추가 (체크하면 그 공지는 다시 안 뜸)"
+  "숙제 탭: 숙제가 끝나면 리그·홈런레이스 매크로를 이어서 돌리는 체크 칸 (매크로 탭 설정·최대 횟수 그대로)"
  ],
  "files": {
   "app/adb_client.py": "5a67f61fa5427030f3bf2c39d3516c319af29fde7f6bd08539045085d98e45c2",
-  "app/app.py": "85d5ce38ffe57144b48f26a1ced79b51a5fe1b48215737dcc96d6ca47678e0ff",
-  "app/bot.py": "d991bac585b1c82e53076e53e573370af4d8a827e1e5cfee4c91411e6406ef11",
+  "app/app.py": "ea5c9ab72f608a5577adf7f9568b7a91679df66ceed8c5d3b98386a8d31a327b",
+  "app/bot.py": "ba87d6a7d7a23a269c5f56b2a9f3be0fa0a18058797e6cfb8111644a595cf4fb",
   "app/config_default.json": "20b5f2223a360947c9cd3ab5c9ad48efd363a25fd42357021f259972b1a336ab",
   "app/icon.ico": "36d9945bcdd8dac0be4478453874964d0a6d3253d900b5edc16a68f5042976ea",
   "app/icon.png": "bac4a67bef2ebea713cfd930d283230d8bb7281275591c0c9d517047c27e777d",
@@ -88,7 +88,7 @@
   "app/templates/tn_rewards.png": "9ad040001fb3947e909aca2cdc6d4e398d9202f78812abe2cef119ac999816be",
   "app/templates/tn_win.png": "8de256bc86052458c914eb7bd0bb5740b0731b2f417cd0f05612a7382bc767b0",
   "app/updater.py": "6d9cccbea3ed6edecd9e6e23c1720b1ce213358152e312c6a5380fe7d1b56c8e",
-  "app/version.py": "76b63d7316e16f2bc9eba1a5768f2787dc805a9920df4a04b4fd9b44bcda679f",
+  "app/version.py": "fe80a30d4d51c259c778623bd224daf0ebee8138b91399c20e437660af4b4a25",
   "app/vision.py": "602d6f6a5d896d171be0a585a5fc8425a6a2eddb46ec58f8b40ccdf84c1326d2",
   "requirements.txt": "bde984a7073014854a116de0a82ed437ed8ac9e9bd847ac189dbea70ae86cc43",
   "사용법.txt": "a19ffcfc0f37c2624c78e89c144edc93b034b47f2f445b8f0569998cbd8f3488"
