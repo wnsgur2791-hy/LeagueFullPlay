@@ -1,5 +1,6 @@
 """컴프야 매크로 - 컴투스 프로야구 V26 리그·랭챌·토너먼트·홈런레이스·스페셜매치·숙제 자동 진행 프로그램"""
 import json
+import re
 import os
 import queue
 import sys
@@ -19,7 +20,7 @@ sys.path.insert(0, APP_DIR)
 import report  # noqa: E402
 import updater  # noqa: E402
 from adb_client import Adb, AdbError  # noqa: E402
-from bot import SEASON_TIERS, TIER_NAMES, WEEK, Bot, make_brain, rc_kind_for, save_capture  # noqa: E402
+from bot import CAPTURE_DIR, SEASON_TIERS, TIER_NAMES, WEEK, Bot, make_brain, rc_kind_for, save_capture  # noqa: E402
 from version import REPO, VERSION  # noqa: E402
 from vision import Vision  # noqa: E402
 
@@ -128,6 +129,30 @@ TEMPLATE_NAMES = {
     "rc_series_result": "랭챌 연속 경기 결과",
 }
 USER_CONFIG = os.path.join(ROOT_DIR, "config.json")
+NOTICES_SHOWN = set()
+PROFILE = [None]          # LD플레이어를 여럿 쓸 때 이 창이 맡은 LD플레이어 이름 (None = 기본)
+# 창마다 따로 두지 않고 config.json 하나에만 두는 값 (사용자 번호, 공지 읽음 표시 등)
+GLOBAL_KEYS = {"user_id", "user_counted", "seen_msgs", "notice_counts", "msgs_init", "shortcut_done",
+               "auto_update", "adb_path"}
+
+
+def safe_name(name):
+    return re.sub(r'[\\/:*?"<>|\s]+', "_", str(name)).strip("_") or "LD"
+
+
+def profile_path(profile):
+    return os.path.join(ROOT_DIR, f"config_{safe_name(profile)}.json") if profile else USER_CONFIG
+
+
+def _read_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {}
+    except Exception as e:
+        print(f"{os.path.basename(path)}을 읽지 못해서 건너뜁니다: {e}")
+        return {}
 
 
 def _defaults():
@@ -138,15 +163,13 @@ def _defaults():
 def load_config():
     """기본 설정 위에 내 설정(config.json)을 덮어씀. 새 버전에서 생긴 설정은 기본값으로 채워짐"""
     cfg = _defaults()
-    mine = {}
-    try:
-        with open(USER_CONFIG, encoding="utf-8") as f:
-            mine = json.load(f)
-        cfg.update(mine)
-    except FileNotFoundError:
-        pass
-    except Exception as e:
-        print(f"config.json을 읽지 못해서 기본 설정을 씁니다: {e}")
+    mine = _read_json(USER_CONFIG)
+    cfg.update(mine)
+    if PROFILE[0]:
+        # LD플레이어별 설정: 처음엔 기본 설정을 이어받고, 그 LD플레이어에서 바꾼 것만 덮어씀
+        prof = {k: v for k, v in _read_json(profile_path(PROFILE[0])).items() if k not in GLOBAL_KEYS}
+        cfg.update(prof)
+        mine = dict(mine, **prof)
     if cfg.get("mode") in ("rc_point", "rc_star"):     # v1.4.1까지의 포갱/스갱 선택 → 요일별 갱신으로
         cfg["mode"] = "rc_custom"
     if "max_by" not in mine and mine.get("max_games"):  # v1.7까지 하나였던 최대 횟수 → 그 모드 칸으로
@@ -157,9 +180,100 @@ def load_config():
 def save_config(cfg):
     """기본값과 다른 설정만 config.json에 저장 (그래야 새 버전의 기본값 개선이 그대로 적용됨)"""
     base = _defaults()
-    mine = {k: v for k, v in cfg.items() if base.get(k) != v}
+    mine = {k: v for k, v in cfg.items() if base.get(k) != v and not str(k).startswith("_")}
+    if not PROFILE[0]:
+        with open(USER_CONFIG, "w", encoding="utf-8") as f:
+            json.dump(mine, f, ensure_ascii=False, indent=2)
+        return
+    # LD플레이어별 창: 공통 값만 config.json 에 고쳐 쓰고, 나머지는 config_<이름>.json 에
+    common = _read_json(USER_CONFIG)
+    for k in GLOBAL_KEYS:
+        if k in mine:
+            common[k] = mine[k]
+        else:
+            common.pop(k, None)
     with open(USER_CONFIG, "w", encoding="utf-8") as f:
-        json.dump(mine, f, ensure_ascii=False, indent=2)
+        json.dump(common, f, ensure_ascii=False, indent=2)
+    with open(profile_path(PROFILE[0]), "w", encoding="utf-8") as f:
+        json.dump({k: v for k, v in mine.items() if k not in GLOBAL_KEYS}, f, ensure_ascii=False, indent=2)
+
+
+# ---------- 여러 매크로 창이 같은 LD플레이어를 잡지 않게 (logs/.locks/<기기>.lock 에 프로그램 번호) ----------
+LOCK_DIR = os.path.join(ROOT_DIR, "logs", ".locks")
+
+
+def _pid_alive(pid):
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return False
+    if pid == os.getpid():
+        return True
+    if os.name == "nt":
+        try:
+            from ctypes import windll
+            h = windll.kernel32.OpenProcess(0x1000, False, pid)     # PROCESS_QUERY_LIMITED_INFORMATION
+            if not h:
+                return False
+            code = ctypes_ulong()
+            windll.kernel32.GetExitCodeProcess(h, ctypes_byref(code))
+            windll.kernel32.CloseHandle(h)
+            return code.value == 259                                  # STILL_ACTIVE
+        except Exception:
+            return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def ctypes_ulong():
+    import ctypes
+    return ctypes.c_ulong()
+
+
+def ctypes_byref(x):
+    import ctypes
+    return ctypes.byref(x)
+
+
+def devices_in_use():
+    """다른 매크로 창이 지금 쓰고 있는 기기들"""
+    used = set()
+    try:
+        names = os.listdir(LOCK_DIR)
+    except OSError:
+        return used
+    for n in names:
+        if not n.endswith(".lock"):
+            continue
+        try:
+            with open(os.path.join(LOCK_DIR, n), encoding="utf-8") as f:
+                d = json.load(f)
+        except Exception:
+            continue
+        if d.get("pid") != os.getpid() and _pid_alive(d.get("pid")):
+            used.add(d.get("serial"))
+    return used
+
+
+def lock_device(serial):
+    os.makedirs(LOCK_DIR, exist_ok=True)
+    with open(os.path.join(LOCK_DIR, safe_name(serial) + ".lock"), "w", encoding="utf-8") as f:
+        json.dump({"serial": serial, "pid": os.getpid()}, f)
+
+
+def unlock_device(serial):
+    if not serial:
+        return
+    path = os.path.join(LOCK_DIR, safe_name(serial) + ".lock")
+    try:
+        with open(path, encoding="utf-8") as f:
+            if json.load(f).get("pid") == os.getpid():
+                os.remove(path)
+    except Exception:
+        pass
 
 
 MACRO_MODES = [("league", "리그"), ("rc", "랭챌"), ("tournament", "토너먼트"),
@@ -201,18 +315,23 @@ def set_window_icon(root):
 
 
 class App:
-    def __init__(self, root):
+    def __init__(self, root, profile=None, vision=None):
         self.root = root
-        root.title(f"컴프야 매크로 v{VERSION}")
+        self.dead = False
+        PROFILE[0] = profile
+        root.title(f"컴프야 매크로 v{VERSION}" + (f"  -  {profile}" if profile else ""))
         set_window_icon(root)
         self.cfg = load_config()
-        self.vision = Vision(os.path.join(APP_DIR, "templates"))
+        self.vision = vision or Vision(os.path.join(APP_DIR, "templates"))
         self.adb = None
         self.bot = None
         self.q = queue.Queue()
         self.started_at = None
         os.makedirs("logs", exist_ok=True)
-        self.log_path = os.path.join("logs", f"log_{datetime.now():%Y%m%d}.txt")
+        tag = f"_{safe_name(profile)}" if profile else ""
+        self.log_path = os.path.join("logs", f"log_{datetime.now():%Y%m%d}{tag}.txt")
+        CAPTURE_DIR[0] = os.path.join("captures", safe_name(profile)) if profile else "captures"
+        self.locked_serial = None
         self.vision.set_thresholds(self.cfg.get("thresholds"))
         pad = {"padx": 8, "pady": 4}
 
@@ -221,6 +340,12 @@ class App:
         top.pack(fill="x", **pad)
         self.conn_var = tk.StringVar(value="연결 안 됨")
         ttk.Label(top, text="LDPlayer:").pack(side="left")
+        self.ld_choices = {}
+        self.ld_var = tk.StringVar(value=self.profile_label(profile))
+        self.ld_box = ttk.Combobox(top, textvariable=self.ld_var, state="readonly", width=22,
+                                   postcommand=self.refresh_ld_list)
+        self.ld_box.pack(side="left", padx=(4, 6))
+        self.ld_box.bind("<<ComboboxSelected>>", lambda e: self.on_ld_selected())
         ttk.Label(top, textvariable=self.conn_var).pack(side="left", padx=6)
         self.btn_update = ttk.Button(top, text="업데이트 확인", command=self.check_update)
         self.btn_update.pack(side="right")
@@ -517,6 +642,8 @@ class App:
 
     # ---------- 개발자 답장·공지 (저장소 messages.json, 켤 때와 10분마다) ----------
     def check_messages(self):
+        if self.dead:
+            return
         uid = self.ensure_user_id()
 
         def work():
@@ -535,7 +662,7 @@ class App:
         seen = list(self.cfg.get("seen_msgs") or [])
         first = not self.cfg.get("msgs_init")
         counts = dict(self.cfg.get("notice_counts") or {})
-        shown_now = getattr(self, "notices_shown", set())
+        shown_now = NOTICES_SHOWN          # 이 프로그램을 켠 동안 이미 보여준 공지 (LD플레이어를 바꿔도 다시 안 띄움)
         new = []
         for m in msgs:
             mid, to = str(m.get("id", "")), str(m.get("to", "all"))
@@ -554,7 +681,6 @@ class App:
             if first and to == "all":
                 continue                      # 처음 켠 사람에게 예전 공지까지 보여주지 않음
             new.append(m)
-        self.notices_shown = shown_now
         self.cfg["seen_msgs"] = seen[-300:]
         self.cfg["notice_counts"] = {k: v for k, v in counts.items() if any(str(m.get("id")) == k for m in msgs)}
         self.cfg["msgs_init"] = True
@@ -958,6 +1084,8 @@ class App:
 
     # ---------- 공통 ----------
     def log(self, msg):
+        if self.dead:
+            return
         line = f"[{datetime.now():%H:%M:%S}] {msg}"
         self.log_box.configure(state="normal")
         self.log_box.insert("end", line + "\n")
@@ -972,6 +1100,8 @@ class App:
             pass
 
     def poll(self):
+        if self.dead:
+            return
         try:
             while True:
                 kind, data = self.q.get_nowait()
@@ -1020,8 +1150,12 @@ class App:
     # ---------- 버튼 ----------
     def connect(self):
         try:
-            adb = Adb(self.cfg.get("adb_path", ""), self.cfg.get("serial", ""))
-            serial, devices = adb.connect()
+            in_use = devices_in_use()
+            want = self.cfg.get("serial", "") if PROFILE[0] else self.cfg.get("serial", "")
+            if PROFILE[0] and want in in_use:
+                raise AdbError(f"'{PROFILE[0]}'은(는) 다른 매크로 창에서 쓰고 있어요.")
+            adb = Adb(self.cfg.get("adb_path", ""), want if want not in in_use else "")
+            serial, devices = adb.connect(strict=bool(PROFILE[0] and want), avoid=in_use)
             frame = adb.screencap()
         except AdbError as e:
             self.adb = None
@@ -1043,14 +1177,27 @@ class App:
             messagebox.showerror("연결 실패", str(e))
             return
         self.adb = adb
+        if self.locked_serial != serial:
+            unlock_device(self.locked_serial)
+        lock_device(serial)
+        self.locked_serial = serial
         w, h = adb.size
         self.conn_var.set(f"{serial}  ({w}x{h})")
         self.log(f"연결됨: {serial}, 화면 {w}x{h}, adb: {adb.adb}")
         if not getattr(self, "lock_checked", False):
             self.lock_checked = True
             threading.Thread(target=lambda: self.q.put(("lock", adb.screen_lock_set())), daemon=True).start()
-        if len(devices) > 1:
-            self.log(f"기기가 여러 개입니다 {devices}. 다른 기기를 쓰려면 config.json의 serial에 적어주세요.")
+        if not PROFILE[0]:
+            # 자동으로 붙은 LD플레이어에 전에 고른 전용 설정이 있으면 그 설정으로 바꿔 엶
+            for fn in os.listdir(ROOT_DIR):
+                if fn.startswith("config_") and fn.endswith(".json"):
+                    prof = _read_json(os.path.join(ROOT_DIR, fn))
+                    if prof.get("serial") == serial:
+                        self.root.after(50, lambda n=fn[7:-5], sr=serial: self.open_profile(n, sr))
+                        return
+        if len(devices) > 1 and not PROFILE[0]:
+            self.log(f"LD플레이어가 {len(devices)}개 켜져 있어요. 맨 위 'LDPlayer' 칸에서 이 창이 쓸 LD플레이어를 고르면 "
+                     "설정·로그가 따로 저장돼요. 매크로를 한 번 더 켜면 다른 LD플레이어도 같이 돌릴 수 있어요.")
         if w > h:
             self.log("⚠ 화면이 가로로 잡힙니다. 게임은 세로 화면이라 인식이 안 될 수 있어요.")
         elif abs(h / w - 16 / 9) > 0.03:
@@ -1154,7 +1301,64 @@ class App:
             if not messagebox.askyesno("종료", "자동 진행 중입니다. 멈추고 종료할까요?"):
                 return
             self.bot.stop()
+        unlock_device(self.locked_serial)
         self.root.destroy()
+
+    # ---------- LD플레이어 고르기 (여러 개 쓸 때 창마다 하나씩) ----------
+    AUTO_LABEL = "자동 (켜진 것 중 하나)"
+
+    def profile_label(self, profile):
+        return profile if profile else self.AUTO_LABEL
+
+    def refresh_ld_list(self):
+        """켜져 있는 LD플레이어 목록을 이름으로 보여줌"""
+        choices = {self.AUTO_LABEL: (None, None)}
+        try:
+            adb = Adb(self.cfg.get("adb_path", ""))
+            devices = adb.list_devices()
+            titles = {r["index"]: r["title"] for r in adb.ld_instances()} if adb.ld_console() else {}
+        except Exception:
+            devices, titles = [], {}
+        used = devices_in_use()
+        for d in devices:
+            idx = Adb.serial_index(d)
+            name = titles.get(idx) or d
+            label = name + ("  (다른 창에서 쓰는 중)" if d in used else "")
+            choices[label] = (name, d)
+        self.ld_choices = choices
+        self.ld_box.configure(values=list(choices))
+
+    def on_ld_selected(self):
+        label = self.ld_var.get()
+        name, serial = self.ld_choices.get(label, (None, None))
+        if (name or None) == PROFILE[0] and (serial is None or serial == self.cfg.get("serial")):
+            return
+        if self.bot and self.bot.is_alive():
+            messagebox.showinfo("LD플레이어 바꾸기", "자동 진행을 멈춘 뒤에 바꿀 수 있어요.", parent=self.root)
+            self.ld_var.set(self.profile_label(PROFILE[0]))
+            return
+        if serial and serial in devices_in_use():
+            messagebox.showinfo("LD플레이어 바꾸기", f"'{name}'은(는) 다른 매크로 창에서 쓰고 있어요.", parent=self.root)
+            self.ld_var.set(self.profile_label(PROFILE[0]))
+            return
+        self.open_profile(name, serial)
+
+    def open_profile(self, name, serial):
+        """이 창을 그 LD플레이어 전용으로 다시 열기 (설정·로그·캡처가 LD플레이어마다 따로)"""
+        save_config(self.cfg)
+        unlock_device(self.locked_serial)
+        self.dead = True
+        if name:
+            prof = _read_json(profile_path(name))
+            prof["serial"] = serial
+            with open(profile_path(name), "w", encoding="utf-8") as f:
+                json.dump(prof, f, ensure_ascii=False, indent=2)
+        for w in self.root.winfo_children():
+            w.destroy()
+        new = App(self.root, profile=name, vision=self.vision)
+        new.log(f"이 창은 LD플레이어 '{name}' 전용이에요. 설정·로그·캡처가 따로 저장돼요." if name
+                else "이 창은 켜진 LD플레이어 중 하나에 자동으로 연결해요.")
+        new.connect()
 
 
 def main():

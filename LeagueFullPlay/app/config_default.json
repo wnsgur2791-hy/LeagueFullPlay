@@ -64,5 +64,6 @@
     "special": 0
   },
   "auto_restart_ld": true,
-  "slow_interval_sec": 2.0
+  "slow_interval_sec": 2.0,
+  "auto_relaunch_game": true
 }

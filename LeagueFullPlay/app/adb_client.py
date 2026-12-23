@@ -1,5 +1,6 @@
 """ADB 연결: LDPlayer 화면 캡처와 탭"""
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -57,8 +58,28 @@ class Adb:
                            or "ADB 명령 실패: " + " ".join(args))
         return r.stdout if binary else r.stdout.decode("utf-8", "ignore")
 
-    def connect(self):
-        """기기를 찾아 연결하고 기기 이름을 반환"""
+    def list_devices(self):
+        """연결된 기기(LD플레이어) 이름 목록"""
+        saved, self.serial = self.serial, ""
+        try:
+            out = self._run(["devices"])
+        finally:
+            self.serial = saved
+        return [l.split()[0] for l in out.splitlines()[1:] if l.strip().endswith("device")]
+
+    @staticmethod
+    def serial_index(serial):
+        """emulator-5554 → 0, emulator-5556 → 1, 127.0.0.1:5555 → 0 ... (LD플레이어 멀티 번호)"""
+        m = re.search(r"(\d+)$", serial or "")
+        if not m:
+            return None
+        port = int(m.group(1))
+        base = 5554 if serial.startswith("emulator-") else 5555
+        return (port - base) // 2 if port >= base and (port - base) % 2 == 0 else None
+
+    def connect(self, strict=False, avoid=()):
+        """기기를 찾아 연결하고 기기 이름을 반환.
+        strict: 정해 둔 기기(serial)만 씀. avoid: 다른 매크로 창이 쓰는 기기는 자동으로 고를 때 건너뜀"""
         saved = self.serial
         self.serial = ""
         out = self._run(["devices"])
@@ -77,8 +98,14 @@ class Adb:
                            "LDPlayer 설정 > 기타 설정 > ADB 디버깅이 '로컬 연결 허용'인지 확인해주세요.")
         if saved and saved in devices:
             self.serial = saved
+        elif strict and saved:
+            self.serial = saved
+            raise AdbError(f"고른 LD플레이어({saved})가 꺼져 있거나 연결되지 않았어요. LD플레이어를 켜고 다시 시도해 주세요.")
         else:
-            self.serial = devices[0]
+            free = [d for d in devices if d not in avoid]
+            if not free:
+                raise AdbError("켜져 있는 LD플레이어를 모두 다른 매크로 창이 쓰고 있어요.")
+            self.serial = free[0]
         return self.serial, devices
 
     def screencap(self):
@@ -197,6 +224,14 @@ class Adb:
                 if m:
                     return m.group(1)
         return None
+
+    def focus_line(self):
+        """지금 화면 맨 앞 창 정보 한 줄 (앱이 튕겼을 때 'Application Error' 창도 여기 나옴)"""
+        out = self._run(["shell", "dumpsys", "window"], timeout=15)
+        for line in out.splitlines():
+            if "mCurrentFocus" in line:
+                return line.strip()
+        return ""
 
     def find_game_package(self):
         """설치된 앱 중 컴프야(컴투스 야구) 패키지 찾기"""

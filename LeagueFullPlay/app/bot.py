@@ -1192,6 +1192,8 @@ class Bot(threading.Thread):
         reason = "정지 버튼을 눌렀습니다."
         errors = 0
         restarts = []           # LD플레이어를 재시작한 시각들
+        relaunches = []         # 튕긴 컴프야를 다시 켠 시각들
+        last_app_check = 0.0
         game_pkg = None
         try:
             pkg = self.adb.current_package()
@@ -1253,6 +1255,33 @@ class Bot(threading.Thread):
 
                 if not screen.endswith("알 수 없음"):
                     last_known = now
+                elif (cfg.get("auto_relaunch_game", True) and cfg.get("mode") != "tournament"
+                      and now - last_known >= 12 and now - last_app_check >= 10):
+                    # 모르는 화면이 12초 넘게 계속 → 컴프야가 튕겨서 꺼졌는지 확인하고, 꺼졌으면 다시 켬
+                    last_app_check = now
+                    try:
+                        game_pkg = game_pkg or self.adb.find_game_package()
+                        focus = self.adb.focus_line()
+                        crashed = ("Application Error" in focus or "Not Responding" in focus
+                                   or bool(game_pkg and game_pkg not in focus))
+                    except Exception:
+                        crashed = False
+                    if crashed and game_pkg:
+                        relaunches = [t for t in relaunches if now - t < 3600]
+                        if len(relaunches) >= 5:
+                            reason = ("컴프야가 1시간에 5번 넘게 꺼져서 멈췄어요. "
+                                      "LD플레이어나 게임 상태를 확인하고, 계속되면 [신고·건의]로 알려 주세요.")
+                            break
+                        relaunches.append(now)
+                        self.on_log(f"컴프야가 꺼진 것 같아서 다시 켜요 ({len(relaunches)}번째, 1시간에 5번까지)")
+                        try:
+                            if "Application Error" in focus or "Not Responding" in focus:
+                                self.adb._run(["shell", "input", "keyevent", "4"], timeout=10)   # 튕김 알림 창 닫기
+                            self.adb.launch_app(game_pkg)
+                        except Exception as e:
+                            self.on_log(f"  (다시 켜기 실패: {e})")
+                        last_known = time.time() + 150      # 게임이 켜지고 홈 화면까지 오는 시간
+                        continue
                 elif now - last_known > cfg["stuck_timeout_sec"]:
                     path = save_capture(frame, "멈춤")
                     reason = (f"{cfg['stuck_timeout_sec']}초 동안 아는 화면이 나오지 않아 멈췄습니다. "
@@ -1347,9 +1376,12 @@ LOCK_GUIDE = ("LD플레이어 안의 [설정] 앱 → [보안] → [화면 잠�
 SLOW_SCREENS = ("진행 중", "하이라이트 진행", "로딩", "(기다림)")
 
 
+CAPTURE_DIR = ["captures"]       # LD플레이어를 여럿 쓰면 captures/<이름> 으로 바뀜
+
+
 def save_capture(frame, tag="화면"):
-    os.makedirs("captures", exist_ok=True)
-    path = os.path.join("captures", f"{tag}_{datetime.now():%Y%m%d_%H%M%S}.png")
+    os.makedirs(CAPTURE_DIR[0], exist_ok=True)
+    path = os.path.join(CAPTURE_DIR[0], f"{tag}_{datetime.now():%Y%m%d_%H%M%S}.png")
     ok, buf = cv2.imencode(".png", frame)  # 한글 경로 대응
     if ok:
         buf.tofile(path)
