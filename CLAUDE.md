@@ -28,4 +28,5 @@
 - v1.9.4: 숙제 탭 '숙제가 끝나면 이어서 돌리기' 체크(cfg hw_after{league,hr}) → HwBrain.tasks 뒤에 "리그(이어서)"/"홈런레이스(이어서)" 추가, task_opts[idx]={n: max_by[league|homerun], style: cfg league_style}. sub_key 는 이제 task 순번(idx).
 - v1.10.0 튕김 복구: Bot.run 에서 '알 수 없음'이 12초 넘으면 10초마다 adb.focus_line(dumpsys window mCurrentFocus) 확인 → 컴프야 패키지가 아니거나 Application Error/Not Responding 이면 (뒤로가기) + launch_app, last_known+150. 1시간 5번 넘으면 멈춤. cfg auto_relaunch_game. 토너먼트 제외. (adb_client 에 import re 빠져 있던 것 고침)
 - v1.10.0 LD 여러 개: 맨 위 'LDPlayer' 콤보(App.refresh_ld_list: adb devices + ldconsole list2, Adb.serial_index 로 이름 매칭) → App.open_profile 로 창을 그 LD 전용으로 다시 만듦(PROFILE[0]). 설정 = config.json 위에 config_<이름>.json 덮어씀, GLOBAL_KEYS(user_id·공지 기록 등)는 config.json 에만. 로그 log_날짜_<이름>.txt, 캡처 captures/<이름>(bot.CAPTURE_DIR). 창끼리 logs/.locks/<기기>.lock(pid)로 같은 LD 못 잡게, 자동 연결은 남는 기기, 그 기기 serial 을 가진 config_*.json 있으면 자동으로 그 프로필로.
+- v1.10.1: 진행 상황 칸은 값이 바뀔 때만 set (매초 같은 글자 set 이 쌓여 Tk 메모리가 조금씩 늘던 것). 측정: 봇 루프(화면 분석)는 400초 163MB 고정, 로그 칸도 고정.
 

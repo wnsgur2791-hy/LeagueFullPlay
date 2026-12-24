@@ -1125,10 +1125,12 @@ class App:
                     save_config(self.cfg)
                 elif kind == "status":
                     screen, games, sims = data[:3]
-                    self.hwline_var.set(data[3] if len(data) > 3 else "")
-                    self.screen_var.set(screen)
-                    self.games_var.set(str(games))
-                    self.sim_var.set(str(sims))
+                    # 바뀐 칸만 고침 (1초마다 같은 글자를 계속 새로 넣으면 오래 켜둘수록 메모리가 조금씩 늘어남)
+                    for var, val in ((self.hwline_var, data[3] if len(data) > 3 else ""),
+                                     (self.screen_var, screen), (self.games_var, str(games)),
+                                     (self.sim_var, str(sims))):
+                        if var.get() != val:
+                            var.set(val)
                 elif kind == "stop":
                     self.on_bot_stopped(data)
                 elif kind == "update_done":
@@ -1139,7 +1141,9 @@ class App:
             pass
         if self.started_at:
             s = int(time.time() - self.started_at)
-            self.time_var.set(f"{s // 3600:02d}:{s % 3600 // 60:02d}:{s % 60:02d}")
+            t = f"{s // 3600:02d}:{s % 3600 // 60:02d}:{s % 60:02d}"
+            if self.time_var.get() != t:
+                self.time_var.set(t)
         self.root.after(200, self.poll)
 
     def ensure_adb(self):
