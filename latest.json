@@ -1,15 +1,16 @@
 {
- "version": "1.10.1",
- "ref": "7ba2bb624669d0b0bbd5daf28bd37ba274757bc1",
+ "version": "1.10.2",
+ "ref": "e5f435edf9e37eedcf45c253cdf23eeef1405fc0",
  "prog_dir": "LeagueFullPlay",
  "notes": [
-  "오래 켜 두면 매크로 창의 메모리가 조금씩 늘던 것 고침"
+  "고급 설정: N시간마다 LD플레이어와 컴프야를 다시 켜서 LD플레이어 메모리를 비우는 기능 (장시간 켜 두는 분께 권장, 기본은 꺼짐)"
  ],
  "files": {
   "app/adb_client.py": "fbe1ecf041c55f8ebbc45666cdc153f35684d088d94522547c90ca103507c732",
-  "app/app.py": "2842f2f36cb362aae8e53b77130d9b3e143ba9b140a3e0b3ffa306f9c31d6762",
-  "app/bot.py": "e5cef41b50db240f186220007fe94f7bb4581e5296b4ba8ec1755c967c6a2ad6",
-  "app/config_default.json": "3eb615b9974a5e5e91c2e5b4a7cc11bc155a5d6212770f69c4eb615ec91448f1",
+  "app/app.py": "ec3df01f41a5d3658e172349f4a4e6b3bf18d48db86ba1bee858bde6df9cb99e",
+  "app/bot.py": "c50a24a969c88aedefe0d1e5f7fe5b555a6070b3bf8c6356cc3f768535d7078d",
+  "app/captures/멈춤_20261225_221946.png": "f09185634700b2b3df6c61d6f5bb450119101afefce124e1c0c48913b0cee91f",
+  "app/config_default.json": "5afcaf565f938cf4ec4f85b4085793815a571caba684d97a5b14c89a4dfd984a",
   "app/icon.ico": "36d9945bcdd8dac0be4478453874964d0a6d3253d900b5edc16a68f5042976ea",
   "app/icon.png": "bac4a67bef2ebea713cfd930d283230d8bb7281275591c0c9d517047c27e777d",
   "app/launcher.py": "33b929e6f096805cd67c74b5eca234e7e30d78a496db70ecd2877d05c8f9e3ee",
@@ -88,7 +89,7 @@
   "app/templates/tn_rewards.png": "9ad040001fb3947e909aca2cdc6d4e398d9202f78812abe2cef119ac999816be",
   "app/templates/tn_win.png": "8de256bc86052458c914eb7bd0bb5740b0731b2f417cd0f05612a7382bc767b0",
   "app/updater.py": "6d9cccbea3ed6edecd9e6e23c1720b1ce213358152e312c6a5380fe7d1b56c8e",
-  "app/version.py": "4c1414e9b8bab2507b222ae90b8e7802227e4a83f85bfed0500fcec70bbb7ff4",
+  "app/version.py": "98a54c028a01f724b1301cf49d8f1abe4f5b8e08f502c18e4c2e16c04097aaeb",
   "app/vision.py": "602d6f6a5d896d171be0a585a5fc8425a6a2eddb46ec58f8b40ccdf84c1326d2",
   "requirements.txt": "bde984a7073014854a116de0a82ed437ed8ac9e9bd847ac189dbea70ae86cc43",
   "사용법.txt": "0d199f5ef31800a6b8120547984e3e7a5dd321b99bd1f3ea53085cb4c45210f0"
