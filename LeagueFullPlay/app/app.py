@@ -276,6 +276,12 @@ def unlock_device(serial):
         pass
 
 
+PERIODIC_TIP = ("장시간(몇 시간 이상) 켜 두는 분께만 권장합니다.\n"
+                "게임을 오래 켜 두면 LD플레이어(VirtualBox Headless Frontend)의 메모리가 계속 늘어납니다.\n"
+                "정해 둔 시간이 지나면 경기가 끝난 화면이나 로비처럼 끊어도 되는 때에 "
+                "LD플레이어와 컴프야를 다시 켜서 메모리를 비우고, 홈부터 하던 것을 이어서 진행합니다.\n"
+                "다시 켜는 데 2~3분 걸립니다. 토너먼트에는 적용되지 않습니다.")
+
 MACRO_MODES = [("league", "리그"), ("rc", "랭챌"), ("tournament", "토너먼트"),
                ("homerun", "홈런레이스"), ("special", "스페셜매치")]
 MACRO_HINT = {
@@ -874,6 +880,21 @@ class App:
 
     # ---------- 고급 설정 ----------
     def build_advanced(self, parent):
+        prf = ttk.LabelFrame(parent, text="LD플레이어 정기 재시작")
+        prf.pack(fill="x", padx=8, pady=(8, 2))
+        r = ttk.Frame(prf)
+        r.pack(fill="x", padx=6, pady=4)
+        self.periodic_var = tk.StringVar(value=f"{float(self.cfg.get('periodic_restart_hours', 0) or 0):g}")
+        sb = ttk.Spinbox(r, from_=0, to=48, increment=1, width=5, textvariable=self.periodic_var,
+                         command=self.save_periodic)
+        sb.pack(side="left")
+        sb.bind("<FocusOut>", lambda e: self.save_periodic())
+        ttk.Label(r, text="시간마다 LD플레이어와 컴프야 다시 켜기 (0 = 끔)").pack(side="left", padx=6)
+        warn = tk.Label(r, text=" ! ", fg="white", bg="#e08a00", font=("", 9, "bold"), cursor="hand2")
+        warn.pack(side="left", padx=4)
+        add_tooltip(warn, PERIODIC_TIP)
+        warn.bind("<Button-1>", lambda e: messagebox.showinfo("LD플레이어 정기 재시작", PERIODIC_TIP, parent=self.root))
+
         ttk.Label(parent, justify="left", wraplength=560, text=(
             "일치도: 화면의 그림이 버튼 그림과 얼마나 닮아야 '찾았다'고 볼지 정하는 기준이에요 (0.30~0.99).\n"
             "· 버튼을 못 찾고 지나가면 → 그 항목을 조금 낮추세요 (예: 0.75 → 0.70)\n"
@@ -965,6 +986,17 @@ class App:
         if not quiet:
             changed = ", ".join(f"{TEMPLATE_NAMES.get(k, k)} {v:.2f}" for k, v in th.items()) or "모두 기본값"
             self.log(f"고급 설정 저장: {changed} / 게이지 기준 {self.cfg['gauge_yellow_min_px']}")
+
+    def save_periodic(self):
+        try:
+            v = max(0.0, min(48.0, float(self.periodic_var.get())))
+        except ValueError:
+            v = 0.0
+        self.periodic_var.set(f"{v:g}")
+        if v != float(self.cfg.get("periodic_restart_hours", 0) or 0):
+            self.cfg["periodic_restart_hours"] = v
+            save_config(self.cfg)
+            self.log(f"LD플레이어 정기 재시작: {v:g}시간마다 (다음 [▶ 시작]부터 적용)" if v else "LD플레이어 정기 재시작: 끔")
 
     def adv_reset(self):
         for name, var in self.adv_vars.items():

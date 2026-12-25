@@ -1194,6 +1194,10 @@ class Bot(threading.Thread):
         restarts = []           # LD플레이어를 재시작한 시각들
         relaunches = []         # 튕긴 컴프야를 다시 켠 시각들
         last_app_check = 0.0
+        # 정기 재시작: N시간마다 LD플레이어와 컴프야를 다시 켜서 LD플레이어 메모리를 비움 (0 = 끔)
+        every = float(cfg.get("periodic_restart_hours", 0) or 0) * 3600
+        last_periodic = time.time()
+        periodic_waiting = False
         game_pkg = None
         try:
             pkg = self.adb.current_package()
@@ -1250,6 +1254,23 @@ class Bot(threading.Thread):
                     self.on_log(l)
                 if screen != last_screen:
                     last_screen = screen
+
+                if every > 0 and cfg.get("mode") != "tournament" and now - last_periodic >= every:
+                    if not periodic_waiting:
+                        periodic_waiting = True
+                        self.on_log(f"{every / 3600:g}시간이 지나서, 경기가 끝나는 등 끊어도 되는 화면에서 "
+                                    "LD플레이어와 컴프야를 다시 켤게요.")
+                    if any(k in screen for k in SAFE_RESTART_SCREENS) or screen.endswith("홈"):
+                        self.on_log("정기 재시작: LD플레이어와 컴프야를 다시 켜서 메모리를 비워요")
+                        ok, why = self._restart_ld(restarts, game_pkg, periodic=True)
+                        if not ok:
+                            reason = why
+                            break
+                        game_pkg = why
+                        last_periodic = time.time()
+                        periodic_waiting = False
+                        last_known = time.time() + 180
+                        continue
                 self.on_status(screen, self.brain.games_done, self.brain.sim_switches,
                                getattr(self.brain, "progress", ""))
 
@@ -1337,20 +1358,22 @@ class Bot(threading.Thread):
         self.on_stop(reason)
 
 
-def _restart_ld_impl(self, restarts, game_pkg):
-    """ADB가 계속 끊기면 LD플레이어를 껐다 켜고 컴프야를 다시 실행. (성공?, 실패 사유 또는 앱 이름)"""
+def _restart_ld_impl(self, restarts, game_pkg, periodic=False):
+    """LD플레이어를 껐다 켜고 컴프야를 다시 실행. (성공?, 실패 사유 또는 앱 이름)
+    periodic=True: 정기 재시작 (ADB 끊김 횟수 제한에 넣지 않음)"""
     cfg = self.cfg
-    if not cfg.get("auto_restart_ld", True):
-        return False, "ADB 연결이 계속 실패해서 멈췄습니다."
-    if cfg.get("mode") == "tournament":
-        return False, "ADB 연결이 계속 실패해서 멈췄습니다. (토너먼트는 자동 재시작을 하지 않아요)"
-    now = time.time()
-    restarts[:] = [t for t in restarts if now - t < 3600]
-    if len(restarts) >= 3:
-        return False, ("LD플레이어를 1시간에 3번 재시작해도 계속 끊겨서 멈췄어요. "
-                       "[신고·건의]로 알려 주세요.")
-    restarts.append(now)
-    self.on_log(f"ADB 연결이 계속 끊겨서 LD플레이어를 재시작해요 (1시간 안에 {len(restarts)}번째)")
+    if not periodic:
+        if not cfg.get("auto_restart_ld", True):
+            return False, "ADB 연결이 계속 실패해서 멈췄습니다."
+        if cfg.get("mode") == "tournament":
+            return False, "ADB 연결이 계속 실패해서 멈췄습니다. (토너먼트는 자동 재시작을 하지 않아요)"
+        now = time.time()
+        restarts[:] = [t for t in restarts if now - t < 3600]
+        if len(restarts) >= 3:
+            return False, ("LD플레이어를 1시간에 3번 재시작해도 계속 끊겨서 멈췄어요. "
+                           "[신고·건의]로 알려 주세요.")
+        restarts.append(now)
+        self.on_log(f"ADB 연결이 계속 끊겨서 LD플레이어를 재시작해요 (1시간 안에 {len(restarts)}번째)")
     if not self.adb.restart_ld(self.on_log, self._stop_evt):
         if self._stop_evt.is_set():
             return False, "정지 버튼을 눌렀습니다."
@@ -1371,6 +1394,10 @@ def _restart_ld_impl(self, restarts, game_pkg):
 
 
 LOCK_GUIDE = ("LD플레이어 안의 [설정] 앱 → [보안] → [화면 잠금] → 지금 비밀번호 입력 → [없음]으로 바꿔 주세요.")
+
+# 정기 재시작을 해도 되는 화면 (경기 중이 아닌 때)
+SAFE_RESTART_SCREENS = ("라운드 결과", "리그 메인", "랭챌 로비", "홈런레이스 로비", "스페셜매치 목록",
+                        "스페셜매치 난이도")
 
 # 기다리기만 하는 화면 (화면을 천천히 찍어서 ADB·LD플레이어 부담을 줄임)
 SLOW_SCREENS = ("진행 중", "하이라이트 진행", "로딩", "(기다림)")
