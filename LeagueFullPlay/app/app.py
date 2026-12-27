@@ -22,7 +22,7 @@ import updater  # noqa: E402
 from adb_client import Adb, AdbError  # noqa: E402
 from bot import CAPTURE_DIR, SEASON_TIERS, TIER_NAMES, WEEK, Bot, make_brain, rc_kind_for, save_capture  # noqa: E402
 from version import REPO, VERSION  # noqa: E402
-from vision import Vision  # noqa: E402
+from vision import Vision, imread_any  # noqa: E402
 
 DEFAULT_CONFIG = os.path.join(APP_DIR, "config_default.json")
 
@@ -796,11 +796,40 @@ class App:
         ttk.Label(attf, text="버전·플레이 방식·해상도·현재 화면 판단은 자동으로 같이 가요.",
                   foreground="#666666").pack(anchor="w", padx=6, pady=(0, 4))
 
+        # 사진 첨부 (고장 신고·건의 둘 다): 막힌 화면 캡처 등을 최대 3장
+        photof = ttk.LabelFrame(win, text="사진 첨부 (선택, 최대 3장)")
+        photof.pack(fill="x", **pad)
+        photos = []
+        photo_lbl = tk.StringVar(value="고른 사진 없음")
+
+        def pick_photos():
+            from tkinter import filedialog
+            paths = filedialog.askopenfilenames(
+                parent=win, title="보낼 사진 고르기",
+                initialdir=os.path.join(ROOT_DIR, CAPTURE_DIR[0]) if os.path.isdir(CAPTURE_DIR[0]) else ROOT_DIR,
+                filetypes=[("사진", "*.png *.jpg *.jpeg *.bmp *.webp"), ("모든 파일", "*.*")])
+            for path in paths:
+                if len(photos) >= 3:
+                    messagebox.showinfo("사진 첨부", "사진은 3장까지 보낼 수 있어요.", parent=win)
+                    break
+                if path not in photos:
+                    photos.append(path)
+            photo_lbl.set(", ".join(os.path.basename(x) for x in photos) or "고른 사진 없음")
+
+        def clear_photos():
+            photos.clear()
+            photo_lbl.set("고른 사진 없음")
+        pr = ttk.Frame(photof)
+        pr.pack(fill="x", padx=6, pady=4)
+        ttk.Button(pr, text="사진 고르기...", command=pick_photos).pack(side="left")
+        ttk.Button(pr, text="지우기", command=clear_photos).pack(side="left", padx=4)
+        ttk.Label(pr, textvariable=photo_lbl, foreground="#1a6fb0", wraplength=380).pack(side="left", padx=6)
+
         def on_kind(*_):
             st = "normal" if kind_var.get() == "bug" else "disabled"
             cb_log.configure(state=st)
             cb_scr.configure(state=st)
-            attf.configure(text="고장 신고에 같이 보낼 것" if st == "normal" else "건의는 글만 보내요")
+            attf.configure(text="고장 신고에 같이 보낼 것" if st == "normal" else "건의는 로그·지금 화면은 안 보내요")
         kind_var.trace_add("write", on_kind)
 
         btnf = ttk.Frame(win)
@@ -822,7 +851,8 @@ class App:
             save_config(self.cfg)
             send_btn.configure(state="disabled", text="보내는 중...")
             kind = kind_var.get()
-            opts = {"log": kind == "bug" and log_var.get(), "screen": kind == "bug" and scr_var.get()}
+            opts = {"log": kind == "bug" and log_var.get(), "screen": kind == "bug" and scr_var.get(),
+                    "photos": list(photos)}
             threading.Thread(target=self._send_report, daemon=True,
                              args=(kind, name_var.get(), body, opts, win, send_btn)).start()
         send_btn.configure(command=do_send)
@@ -859,7 +889,19 @@ class App:
             else:
                 info = [f"v{VERSION}"]
             info.append(f"답장 ID: `{self.cfg.get('user_id', '?')}`")
-            report.send(REPO, VERSION, kind, name, body, info, log_text, screen)
+            pics = []
+            for path in opts.get("photos") or []:
+                img = imread_any(path)
+                if img is None:
+                    raise RuntimeError(f"사진을 열 수 없어요: {os.path.basename(path)}")
+                h, w = img.shape[:2]
+                if max(h, w) > 1600:
+                    k = 1600 / max(h, w)
+                    img = cv2.resize(img, (int(w * k), int(h * k)), interpolation=cv2.INTER_AREA)
+                ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 85])
+                if ok:
+                    pics.append(buf.tobytes())
+            report.send(REPO, VERSION, kind, name, body, info, log_text, screen, photos=pics)
             self.last_report = time.time()
             self.q.put(("report_done", (True, "보냈어요. 고마워요!", win, send_btn)))
         except Exception as e:

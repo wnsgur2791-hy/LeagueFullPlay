@@ -68,7 +68,7 @@ def build_message(kind, name, text, info_lines):
 
 
 def send(repo, version, kind, name, text, info_lines=(), log_text=None, screen_png=None,
-         url=None, timeout=20):
+         url=None, timeout=40, photos=()):
     """제보 보내기. 실패하면 예외"""
     url = url or webhook_url(repo)
     payload = {
@@ -81,6 +81,8 @@ def send(repo, version, kind, name, text, info_lines=(), log_text=None, screen_p
         files.append(("files[0]", "log.txt", log_text.encode("utf-8"), "text/plain"))
     if screen_png:
         files.append((f"files[{len(files)}]", "screen.jpg", screen_png, "image/jpeg"))
+    for i, data in enumerate(photos or ()):          # 사용자가 고른 사진 (jpg)
+        files.append((f"files[{len(files)}]", f"photo{i + 1}.jpg", data, "image/jpeg"))
     body, ctype = _multipart({"payload_json": json.dumps(payload, ensure_ascii=False)}, files)
     req = urllib.request.Request(url, data=body, method="POST", headers={
         "Content-Type": ctype,

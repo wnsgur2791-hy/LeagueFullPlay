@@ -30,4 +30,5 @@
 - v1.10.0 LD 여러 개: 맨 위 'LDPlayer' 콤보(App.refresh_ld_list: adb devices + ldconsole list2, Adb.serial_index 로 이름 매칭) → App.open_profile 로 창을 그 LD 전용으로 다시 만듦(PROFILE[0]). 설정 = config.json 위에 config_<이름>.json 덮어씀, GLOBAL_KEYS(user_id·공지 기록 등)는 config.json 에만. 로그 log_날짜_<이름>.txt, 캡처 captures/<이름>(bot.CAPTURE_DIR). 창끼리 logs/.locks/<기기>.lock(pid)로 같은 LD 못 잡게, 자동 연결은 남는 기기, 그 기기 serial 을 가진 config_*.json 있으면 자동으로 그 프로필로.
 - v1.10.1: 진행 상황 칸은 값이 바뀔 때만 set (매초 같은 글자 set 이 쌓여 Tk 메모리가 조금씩 늘던 것). 측정: 봇 루프(화면 분석)는 400초 163MB 고정, 로그 칸도 고정.
 - v1.10.2 정기 재시작: 고급 설정 'N시간마다 LD플레이어와 컴프야 다시 켜기'(cfg periodic_restart_hours, 0=끔, ! 툴팁 PERIODIC_TIP). Bot.run 이 시간이 되면 SAFE_RESTART_SCREENS(라운드 결과·리그 메인·각 로비)나 '홈'에서 _restart_ld(periodic=True) (ADB 끊김 횟수 제한에 안 셈). 토너먼트 제외. LD 메모리(VirtualBox Headless)가 장시간 쌓이는 문제 대책.
+- v1.10.3: 신고·건의 창에 '사진 첨부(최대 3장)' (고장 신고·건의 둘 다). 고른 파일을 imread_any(한글 경로)로 읽어 긴 변 1600px jpg 로 줄여 report.send(photos=[...]) → photo1.jpg… 로 디스코드에 첨부.
 
