@@ -31,4 +31,5 @@
 - v1.10.1: 진행 상황 칸은 값이 바뀔 때만 set (매초 같은 글자 set 이 쌓여 Tk 메모리가 조금씩 늘던 것). 측정: 봇 루프(화면 분석)는 400초 163MB 고정, 로그 칸도 고정.
 - v1.10.2 정기 재시작: 고급 설정 'N시간마다 LD플레이어와 컴프야 다시 켜기'(cfg periodic_restart_hours, 0=끔, ! 툴팁 PERIODIC_TIP). Bot.run 이 시간이 되면 SAFE_RESTART_SCREENS(라운드 결과·리그 메인·각 로비)나 '홈'에서 _restart_ld(periodic=True) (ADB 끊김 횟수 제한에 안 셈). 토너먼트 제외. LD 메모리(VirtualBox Headless)가 장시간 쌓이는 문제 대책.
 - v1.10.3: 신고·건의 창에 '사진 첨부(최대 3장)' (고장 신고·건의 둘 다). 고른 파일을 imread_any(한글 경로)로 읽어 긴 변 1600px jpg 로 줄여 report.send(photos=[...]) → photo1.jpg… 로 디스코드에 첨부.
+- v1.10.4: adb.launch_app 이 monkey 없는 LD(“monkey: inaccessible or not found”)도 켜도록: monkey → cmd package resolve-activity --brief 로 시작 화면 찾아 am start -n → am start -a MAIN -c LAUNCHER -p. 켠 방법 이름을 돌려주고 monkey 가 아니면 로그에 남김. 다 실패하면 AdbError.
 

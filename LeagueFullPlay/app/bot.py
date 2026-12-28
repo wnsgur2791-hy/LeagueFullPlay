@@ -1298,7 +1298,9 @@ class Bot(threading.Thread):
                         try:
                             if "Application Error" in focus or "Not Responding" in focus:
                                 self.adb._run(["shell", "input", "keyevent", "4"], timeout=10)   # 튕김 알림 창 닫기
-                            self.adb.launch_app(game_pkg)
+                            how = self.adb.launch_app(game_pkg)
+                            if how != "monkey":
+                                self.on_log(f"  ({how} 방법으로 켰어요)")
                         except Exception as e:
                             self.on_log(f"  (다시 켜기 실패: {e})")
                         last_known = time.time() + 150      # 게임이 켜지고 홈 화면까지 오는 시간
@@ -1386,7 +1388,9 @@ def _restart_ld_impl(self, restarts, game_pkg, periodic=False):
         if not pkg:
             return False, "LD플레이어는 켰는데 컴프야 앱을 찾지 못해서 멈췄어요. [신고·건의]로 알려 주세요."
         self.on_log("컴프야를 실행해요 → 홈 화면이 뜨면 하던 것을 이어서 해요")
-        self.adb.launch_app(pkg)
+        how = self.adb.launch_app(pkg)
+        if how != "monkey":
+            self.on_log(f"  ({how} 방법으로 켰어요)")
     except Exception as e:
         return False, f"컴프야를 다시 실행하지 못해서 멈췄어요: {e}"
     self._stop_evt.wait(20)

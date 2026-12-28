@@ -241,7 +241,38 @@ class Adb:
         return cands[0] if cands else None
 
     def launch_app(self, pkg):
-        self._run(["shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1"], timeout=30)
+        """앱 켜기. monkey 가 없는 LD플레이어도 있어서 안 되면 am start 로. 켠 방법 이름을 돌려줌, 다 실패하면 AdbError"""
+        bad = ("not found", "inaccessible", "Error", "error:", "No activities", "aborted", "Exception")
+        errs = []
+
+        def attempt(name, args):
+            try:
+                out = self._run(["shell"] + args, timeout=30)
+            except AdbError as e:
+                errs.append(f"{name}: {str(e).strip()[:120]}")
+                return False
+            if any(b in out for b in bad):
+                errs.append(f"{name}: {out.strip()[:120]}")
+                return False
+            return True
+
+        if attempt("monkey", ["monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1"]):
+            return "monkey"
+        # 시작 화면 이름을 물어봐서 그 화면을 직접 열기
+        try:
+            out = self._run(["shell", "cmd", "package", "resolve-activity", "--brief",
+                             "-c", "android.intent.category.LAUNCHER", pkg], timeout=20)
+            comp = next((l.strip() for l in reversed(out.splitlines())
+                         if l.strip().startswith(pkg + "/")), "")
+        except AdbError as e:
+            comp = ""
+            errs.append(f"resolve-activity: {str(e).strip()[:120]}")
+        if comp and attempt("am start -n", ["am", "start", "-n", comp]):
+            return "am start -n"
+        if attempt("am start -p", ["am", "start", "-a", "android.intent.action.MAIN",
+                                   "-c", "android.intent.category.LAUNCHER", "-p", pkg]):
+            return "am start -p"
+        raise AdbError("앱을 켜지 못했어요 (" + " / ".join(errs) + ")")
 
     def restart_ld(self, log, stop_evt, boot_timeout=300):
         """LD플레이어를 껐다 켜고 안드로이드가 다 켜질 때까지 기다림. 성공하면 True"""
