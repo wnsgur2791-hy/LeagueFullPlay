@@ -1184,6 +1184,19 @@ class Bot(threading.Thread):
     def to_device(self, pt, sx, sy):
         return pt[0] * sx, pt[1] * sy
 
+    def _purchase_popup(self, norm, screen, unknown_for):
+        """패키지(구매) 팝업이면 닫기 X 버튼 위치, 아니면 None.
+        X 버튼 + 아래 '청약 철회' 안내 글이 같이 보이거나, 모르는 화면에서 X 버튼이 3초 넘게 보이면 팝업으로 봄"""
+        v = self.vision
+        if "pp_close" not in v.templates:
+            return None
+        ok, _, pt = v.found(norm, "pp_close")
+        if not ok:
+            return None
+        if v.found(norm, "pp_notice")[0] or (screen.endswith("알 수 없음") and unknown_for >= 3):
+            return pt
+        return None
+
     def run(self):
         cfg = self.cfg
         last_neutral = 0.0
@@ -1194,6 +1207,7 @@ class Bot(threading.Thread):
         restarts = []           # LD플레이어를 재시작한 시각들
         relaunches = []         # 튕긴 컴프야를 다시 켠 시각들
         last_app_check = 0.0
+        last_popup, popup_since = 0.0, None
         # 정기 재시작: N시간마다 LD플레이어와 컴프야를 다시 켜서 LD플레이어 메모리를 비움 (0 = 끔)
         every = float(cfg.get("periodic_restart_hours", 0) or 0) * 3600
         last_periodic = time.time()
@@ -1254,6 +1268,25 @@ class Bot(threading.Thread):
                     self.on_log(l)
                 if screen != last_screen:
                     last_screen = screen
+
+                # 패키지(구매) 팝업이 뜨면 아래 X 로 닫음 (구매 버튼은 절대 안 누름)
+                pop = self._purchase_popup(norm, screen, now - last_known)
+                if pop:
+                    popup_since = popup_since or now
+                    if now - last_popup >= 2.5:
+                        last_popup = now
+                        self.on_log("패키지(구매) 팝업이 떠서 X 로 닫아요")
+                        try:
+                            self.adb.tap(*self.to_device(pop, sx, sy))
+                        except AdbError as e:
+                            self.on_log(f"터치 오류: {e}")
+                    if now - popup_since < 60:       # 1분 넘게 안 닫히면 '멈춤' 시간 판정에 맡김
+                        last_known = now
+                    self.on_status("패키지 팝업 닫는 중", self.brain.games_done, self.brain.sim_switches,
+                                   getattr(self.brain, "progress", ""))
+                    self._stop_evt.wait(cfg["loop_interval_sec"])
+                    continue
+                popup_since = None
 
                 if every > 0 and cfg.get("mode") != "tournament" and now - last_periodic >= every:
                     if not periodic_waiting:

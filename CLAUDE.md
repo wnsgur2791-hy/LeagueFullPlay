@@ -32,4 +32,5 @@
 - v1.10.2 정기 재시작: 고급 설정 'N시간마다 LD플레이어와 컴프야 다시 켜기'(cfg periodic_restart_hours, 0=끔, ! 툴팁 PERIODIC_TIP). Bot.run 이 시간이 되면 SAFE_RESTART_SCREENS(라운드 결과·리그 메인·각 로비)나 '홈'에서 _restart_ld(periodic=True) (ADB 끊김 횟수 제한에 안 셈). 토너먼트 제외. LD 메모리(VirtualBox Headless)가 장시간 쌓이는 문제 대책.
 - v1.10.3: 신고·건의 창에 '사진 첨부(최대 3장)' (고장 신고·건의 둘 다). 고른 파일을 imread_any(한글 경로)로 읽어 긴 변 1600px jpg 로 줄여 report.send(photos=[...]) → photo1.jpg… 로 디스코드에 첨부.
 - v1.10.4: adb.launch_app 이 monkey 없는 LD(“monkey: inaccessible or not found”)도 켜도록: monkey → cmd package resolve-activity --brief 로 시작 화면 찾아 am start -n → am start -a MAIN -c LAUNCHER -p. 켠 방법 이름을 돌려주고 monkey 가 아니면 로그에 남김. 다 실패하면 AdbError.
+- v1.10.5 구매 팝업 닫기: Bot.run 이 매 화면 Bot._purchase_popup → 템플릿 pp_close(아래 X 버튼, white) + pp_notice('청약 철회' 안내 글) 둘 다 보이거나, 모르는 화면에서 X 가 3초 넘게 보이면 X 를 2.5초마다 누르고 그 장면 브레인 탭은 안 함. 1분 넘게 안 닫히면 last_known 갱신 안 해서 멈춤 판정으로. pp_ 는 EXTRA_PREFIX(analyze 에선 안 찾음). 템플릿은 '구단 99레벨 패키지' 팝업에서 땀 (모든 모드, 토너먼트 포함).
 

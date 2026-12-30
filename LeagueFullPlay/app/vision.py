@@ -37,7 +37,7 @@ def white_mask(img):
     return cv2.GaussianBlur(m, (3, 3), 0)
 
 
-EXTRA_PREFIX = ("hr_", "sp_", "nav_")     # 홈런레이스·스페셜매치·홈 이동: 그 모드일 때만 찾음
+EXTRA_PREFIX = ("hr_", "sp_", "nav_", "pp_")     # 홈런레이스·스페셜매치·홈 이동: 그 모드일 때만 찾음 (pp_ = 구매 팝업, Bot.run 이 따로 찾음)
 
 
 def default_want(name):
