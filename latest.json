@@ -1,14 +1,14 @@
 {
- "version": "1.10.4",
- "ref": "0ab7307b1d1fce804b78e3dd8e1236b426ee4007",
+ "version": "1.10.5",
+ "ref": "0a4438333902a69add1e5b85cf8b3c5b36c87d83",
  "prog_dir": "LeagueFullPlay",
  "notes": [
-  "monkey 명령이 없는 LD플레이어에서도 컴프야를 다시 켤 수 있게 고침 (튕김 복구·LD 재시작 뒤 실행)"
+  "패키지(구매) 팝업이 뜨면 자동으로 X를 눌러 닫음 (구매 버튼은 누르지 않음)"
  ],
  "files": {
   "app/adb_client.py": "c7ced07d2132c75d11d5f639e95c7f7514d01e4967ddaf59a002ec5ac20aa80c",
   "app/app.py": "5e1a946d32558fde4242fdaa7af26d9f3d70ac2e122ae6c18a3309126b3b4807",
-  "app/bot.py": "9391da1f9188322ab6209290d4de9496eeb64da7d114c699651abab49cea233f",
+  "app/bot.py": "0068135929fd99ae05ff5d64037a1280a6a2b6782daf7dba28cbbca0c3369838",
   "app/captures/멈춤_20261225_221946.png": "f09185634700b2b3df6c61d6f5bb450119101afefce124e1c0c48913b0cee91f",
   "app/config_default.json": "5afcaf565f938cf4ec4f85b4085793815a571caba684d97a5b14c89a4dfd984a",
   "app/icon.ico": "36d9945bcdd8dac0be4478453874964d0a6d3253d900b5edc16a68f5042976ea",
@@ -51,7 +51,7 @@
   "app/templates/main_title.png": "e40766faa606cb7a2cd3103e7e3bada1b5b7abbf56ccd532f159c1cc998867aa",
   "app/templates/menu_continue.png": "58983ca9a6f84d7ad12bbe2e267630cd7d3071c43df5fa47ea95a0c3bd40c12c",
   "app/templates/menu_sim.png": "6c85312aa240af435567b5aa360abf5b8c29bb0933d9dc454f23bba3a8ed3fc0",
-  "app/templates/meta.json": "02032fffb7eb5b9c23b964f0ef31d8ad949daccb84e738aec0399cbff093a825",
+  "app/templates/meta.json": "71e1d49ea8b675b5035c365a685d999a560c68a34833648c7e89c64d59a64ddf",
   "app/templates/mvp_next.png": "631d5bfa30c7962f1afa3a83e54ea40a74cedd1492e2aaed9066dd2a11661b88",
   "app/templates/mvp_title.png": "ad569a7b8874831fc0565c183185666bec66499d3c14d8424658616d39a5efe5",
   "app/templates/nav_ad.png": "8b2a123f3a918933f7193c6fd8f5c92b18c312c68ae0edd06b05a05772fec791",
@@ -63,6 +63,8 @@
   "app/templates/pause_btn.png": "5af881898495aaaac7314682cf30ab499a9e83e5ccb73ed13b062d9d86bd47ef",
   "app/templates/pitch_off.png": "f596b1d289e50e2617d02b4c02485b14924ea30edc953dc1d2e02914d779b0aa",
   "app/templates/pitch_on.png": "69e793a886035877bfe366d812860311dc3aef957d46cc8a29b6106ed6b973f2",
+  "app/templates/pp_close.png": "6eaa6d98e28bb26b665fe0708cb82656db58a7c657c80d2741e32759ce2a0da3",
+  "app/templates/pp_notice.png": "35a3b436067c0ff55928763fa50858d2c431aa5108eb0785a2532dfcbf410411",
   "app/templates/pw_title.png": "530fe10b59c871dc1c87a448616a8c33b6b54790edab5659ec9f2fe550a41ab7",
   "app/templates/rc_cont_popup.png": "a23abaeb5a37ac143fe1fc1723b709c28b709b07c39f50e743798128c1961810",
   "app/templates/rc_lobby.png": "b8452113c6e9a0d2b8e0ed75990c561cad5255e45014e79906d4d6f2ab12390d",
@@ -89,8 +91,8 @@
   "app/templates/tn_rewards.png": "9ad040001fb3947e909aca2cdc6d4e398d9202f78812abe2cef119ac999816be",
   "app/templates/tn_win.png": "8de256bc86052458c914eb7bd0bb5740b0731b2f417cd0f05612a7382bc767b0",
   "app/updater.py": "6d9cccbea3ed6edecd9e6e23c1720b1ce213358152e312c6a5380fe7d1b56c8e",
-  "app/version.py": "d0c022a393fccaf195175d6ab495ee8fd3e0d4ce2a21a280054eb0253c8e80b7",
-  "app/vision.py": "602d6f6a5d896d171be0a585a5fc8425a6a2eddb46ec58f8b40ccdf84c1326d2",
+  "app/version.py": "192f43176f0f8f026c9a55efbf66fab687b0847d0a4255594bc7bd354012856b",
+  "app/vision.py": "9a306b069dd9208969bd1841b36e0379da0cf1b81a6da493d6f25e814074421c",
   "requirements.txt": "bde984a7073014854a116de0a82ed437ed8ac9e9bd847ac189dbea70ae86cc43",
   "사용법.txt": "75bc93df79a35b11cf2bff73d9f41f92201a72bd973a999cf77c26f897203f40"
  }
